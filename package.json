@@ -1,0 +1,18 @@
+{
+  "name": "shilue-guide-shelf",
+  "version": "1.7.3",
+  "private": true,
+  "type": "module",
+  "description": "拾略 — 本地优先的游戏攻略图收藏 APP",
+  "scripts": {
+    "preview": "node tools/serve.mjs",
+    "test": "node tests/e2e.mjs && node tests/v17-features.mjs",
+    "test:stable": "node tests/e2e.mjs",
+    "test:features": "node tests/v17-features.mjs",
+    "screenshots": "node tests/e2e.mjs",
+    "demo-guides": "node tools/build-demo-guides.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

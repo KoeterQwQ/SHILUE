@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用名（launcher、最近任务、设置中的应用信息均显示此名） -->
+    <string name="app_name">拾略</string>
+    <string name="no_browser">没有可用的浏览器</string>
+</resources>

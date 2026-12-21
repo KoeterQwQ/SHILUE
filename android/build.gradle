@@ -1,0 +1,5 @@
+// 拾略 Android 外壳
+// Android Gradle Plugin 8.5.2 与 Gradle 8.7 + JDK 17 配套，最高支持 compileSdk 34。
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

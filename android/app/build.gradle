@@ -1,0 +1,78 @@
+// 拾略 Android 外壳（Java WebView）
+plugins {
+    id 'com.android.application'
+}
+
+// 网页离线包来自项目根 app/：直接作为 assets 源目录，不修改也不复制源码。
+// app/index.html 尚未出现时退回 android/app/placeholder-assets，保证外壳可独立构建验证。
+def webAppDir = file('../../app')
+def hasWebApp = new File(webAppDir, 'index.html').isFile()
+def placeholderAssetsDir = file('placeholder-assets')
+
+android {
+    namespace 'com.shilue.app'
+    compileSdk 34
+    buildToolsVersion '34.0.0'
+
+    signingConfigs {
+        debug {
+            // 项目内的调试签名（由 scripts/android/build.ps1 在缺失时用 keytool 生成）。
+            storeFile rootProject.file('keystore/debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    defaultConfig {
+        applicationId 'com.shilue.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 12
+        versionName '1.7.3'
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // 交付物是 debug APK；release 仅保留标准默认配置（不签名、不混淆）。
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [hasWebApp ? webAppDir : placeholderAssetsDir]
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // activity / webkit 传递依赖里混用了 kotlin-stdlib 1.8.22 与旧的 kotlin-stdlib-jdk7/jdk8 1.6.21，
+    // 会在 checkDebugDuplicateClasses 报重复类；用 Kotlin BOM 1.8.22 对齐全部 Kotlin 模块。
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.activity:activity:1.9.3'
+}
+
+// 便于从命令行确认本次构建打包的是哪个资源目录。
+tasks.register('printWebAssetSource') {
+    doLast {
+        println "WEB_ASSET_SOURCE=${hasWebApp ? webAppDir.absolutePath : placeholderAssetsDir.absolutePath}"
+        println "WEB_ASSET_INTEGRATED=${hasWebApp}"
+    }
+}

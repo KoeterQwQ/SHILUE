@@ -1,0 +1,34 @@
+# Dependencies and local toolchains
+node_modules/
+.tooling/
+.tools/
+__pycache__/
+*.pyc
+
+# Build outputs, APK archives and local signing material
+dist/
+backups/
+android/.gradle/
+android/build/
+android/app/build/
+android/keystore/
+android/local.properties
+*.jks
+*.keystore
+
+# Local logs and generated scratch output
+preview/build-run.log
+preview/demo-contact-sheet.jpg
+.publish/
+
+# User-provided reference material (not part of the app or its redistribution license)
+icon.png
+1.png
+问题图片.png
+新增功能演示.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

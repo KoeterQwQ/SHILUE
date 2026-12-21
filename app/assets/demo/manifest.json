@@ -1,0 +1,134 @@
+{
+  "books": [
+    {
+      "id": "demo-starsea",
+      "title": "星海远征：余烬",
+      "color": "#D2F26B",
+      "ageDays": 0
+    },
+    {
+      "id": "demo-mistinn",
+      "title": "雾隐客栈",
+      "color": "#FF8A65",
+      "ageDays": 1
+    },
+    {
+      "id": "demo-tundra",
+      "title": "苔原信号",
+      "color": "#9EC5FF",
+      "ageDays": 3
+    }
+  ],
+  "images": [
+    {
+      "id": "demo-starsea-01",
+      "bookId": "demo-starsea",
+      "name": "开荒路线｜第一章全收集",
+      "note": "开服前三天路线，含 12 个宝箱点位。",
+      "file": "starsea-01.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 1,
+      "ageHours": 5
+    },
+    {
+      "id": "demo-starsea-02",
+      "bookId": "demo-starsea",
+      "name": "无伤攻略｜蚀日者三阶段",
+      "note": "三阶段躲法 + 输出窗口，收藏防走丢。",
+      "file": "starsea-02.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 2,
+      "ageHours": 2
+    },
+    {
+      "id": "demo-starsea-03",
+      "bookId": "demo-starsea",
+      "name": "毕业配装｜热能流词条优先级",
+      "note": "暴击 > 热能伤害 > 冷却缩减。",
+      "file": "starsea-03.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 3,
+      "ageHours": 9
+    },
+    {
+      "id": "demo-starsea-04",
+      "bookId": "demo-starsea",
+      "name": "隐藏支线｜失落的航行日志",
+      "note": "四段日志位置与触发顺序。",
+      "file": "starsea-04.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 4,
+      "ageHours": 26
+    },
+    {
+      "id": "demo-mistinn-01",
+      "bookId": "demo-mistinn",
+      "name": "全结局路线图",
+      "note": "含真结局前置与 3 个易漏选项。",
+      "file": "mistinn-01.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 1,
+      "ageHours": 3
+    },
+    {
+      "id": "demo-mistinn-02",
+      "bookId": "demo-mistinn",
+      "name": "掌柜账本速查表",
+      "note": "每日收支与隐藏菜谱利润。",
+      "file": "mistinn-02.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 2,
+      "ageHours": 12
+    },
+    {
+      "id": "demo-mistinn-03",
+      "bookId": "demo-mistinn",
+      "name": "来客图鉴与隐藏菜谱",
+      "note": "图鉴编号 01–18 对照。",
+      "file": "mistinn-03.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 3,
+      "ageHours": 30
+    },
+    {
+      "id": "demo-tundra-01",
+      "bookId": "demo-tundra",
+      "name": "极寒生存｜前 7 天物资表",
+      "note": "每天该带什么、何时返程。",
+      "file": "tundra-01.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 1,
+      "ageHours": 4
+    },
+    {
+      "id": "demo-tundra-02",
+      "bookId": "demo-tundra",
+      "name": "信号塔解谜｜三段频率",
+      "note": "按顺序输入：17.3 → 04.6 → 31.8。",
+      "file": "tundra-02.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 2,
+      "ageHours": 1
+    },
+    {
+      "id": "demo-tundra-03",
+      "bookId": "demo-tundra",
+      "name": "稀有矿脉与补给点",
+      "note": "雪线以上 6 个刷新点。",
+      "file": "tundra-03.jpg",
+      "width": 900,
+      "height": 1200,
+      "order": 3,
+      "ageHours": 18
+    }
+  ]
+}
