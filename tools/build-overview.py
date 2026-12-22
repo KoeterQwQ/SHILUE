@@ -1,4 +1,5 @@
-"""Compose five key screens of the editorial shelf into one overview."""
+"""Compose a local contact sheet from the most recent browser test run."""
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -45,15 +46,16 @@ draw = ImageDraw.Draw(canvas)
 draw.text((80, 52), "拾略", font=font(zcool, 86), fill=INK)
 draw.text((274, 94), "S H I L U E", font=font(space, 22), fill=MUTED)
 draw.text((80, 156), "游戏攻略图册", font=font(yahei_bold, 29), fill=INK)
-draw.text((W - 80 - 170, 98), "v1.7.3", font=font(space, 22), fill=MUTED)
+version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+draw.text((W - 80 - 170, 98), f"v{version}", font=font(space, 22), fill=MUTED)
 draw.line((80, 202, W - 80, 202), fill=(24, 38, 30, 36), width=2)
 
 screens = [
-    ("23-home-demo.png", "01", "书架", "大标题 · 攻略册目录 · 右上角快速新建"),
-    ("24-post-demo.png", "02", "攻略册", "浅暖画布 × 奶白圆角面板 · 阴影留白"),
+    ("23-home-demo.png", "01", "书架", "网格与列表 · 按最近更新排列"),
+    ("24-post-demo.png", "02", "攻略册", "左右翻页 · 编辑名称与备注"),
     ("26-viewer-demo.png", "03", "看图", "原图留存 · 双击缩放 · 轻点隐藏工具栏"),
     ("32-images-batch.png", "04", "所有攻略图", "长按多选 · 全选 · 批量删除与撤销"),
-    ("29-settings-demo.png", "05", "我的拾略", "收藏概览 · 主题与数据"),
+    ("29-settings-demo.png", "05", "我的", "收藏概览 · 主题与数据"),
 ]
 
 panel_w, panel_h = 390, 844

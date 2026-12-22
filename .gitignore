@@ -15,10 +15,15 @@ android/keystore/
 android/local.properties
 *.jks
 *.keystore
+*.apk
+*.aab
+.env
+.env.*
+!.env.example
+.dev.vars
 
-# Local logs and generated scratch output
-preview/build-run.log
-preview/demo-contact-sheet.jpg
+# Local test screenshots, logs and generated contact sheets
+preview/
 .publish/
 
 # User-provided reference material (not part of the app or its redistribution license)
