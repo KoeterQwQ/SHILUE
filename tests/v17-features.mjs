@@ -410,18 +410,15 @@ try {
   assert.ok(adaptive26.includes('@drawable/ic_launcher_foreground') && adaptive33.includes('@drawable/ic_launcher_foreground'));
   assert.ok(!adaptive33.includes('monochrome'), '不再保留旧单色图标层');
   await assert.rejects(fs.access(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_foreground.xml')), '不再依赖layer-list的dp尺寸，改用烘焙好安全边距的PNG前景');
-  assert.ok(splash.includes('ic_splash_art'), 'API26–30 启动徽标必须使用不透明白底专用图');
   assert.ok(colors.includes('<color name="ic_launcher_background">#FFE891</color>'));
-  const v31Theme = await fs.readFile(path.join(root, 'android', 'app', 'src', 'main', 'res', 'values-v31', 'themes.xml'), 'utf8');
-  assert.ok(v31Theme.includes('android:windowSplashScreenIconBackgroundColor') && v31Theme.includes('@color/cream'), 'Android 12+ 启动图标遮罩底显式用白色，避免透明图出现黑圈');
-  assert.ok(v31Theme.includes('windowSplashScreenAnimatedIcon">@drawable/ic_splash_art'), 'Android 12+ 启动画面直接使用不透明白底专用图，不再让系统给透明自适应图标加遮罩');
-  const splashPng = await fs.readFile(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable-xxxhdpi', 'ic_splash_art.png'));
-  const splashStats = await inspectAlpha(d.page, `data:image/png;base64,${splashPng.toString('base64')}`);
-  assert.equal(splashStats.width, 1152);
-  assert.equal(splashStats.transparent, 0);
-  assert.equal(splashStats.semi, 0);
-  assert.equal(splashStats.opaque, 1152 * 1152);
-  assert.ok(splashStats.corners.every((pixel) => pixel[0] === 255 && pixel[1] === 255 && pixel[2] === 255 && pixel[3] === 255), '启动图是整张不透明RGB白底，四角与窗口#FFFFFF逐像素一致，不存在透明黑边');
+  const resDir = path.join(root, 'android', 'app', 'src', 'main', 'res');
+  const baseTheme = await fs.readFile(path.join(resDir, 'values', 'themes.xml'), 'utf8');
+  const v31Theme = await fs.readFile(path.join(resDir, 'values-v31', 'themes.xml'), 'utf8');
+  assert.ok(baseTheme.includes('android:windowBackground">@color/cream<'), 'Android 8–11 启动时只显示底色');
+  assert.ok(v31Theme.includes('windowSplashScreenAnimatedIcon">@drawable/ic_splash<'));
+  assert.ok(v31Theme.includes('windowSplashScreenIconBackgroundColor">@android:color/transparent<'));
+  assert.ok(splash.includes('android:fillColor="#00000000"'), 'Android 12+ 使用透明占位图');
+  await assert.rejects(fs.access(path.join(resDir, 'drawable-xxxhdpi', 'ic_splash_art.png')));
   await assert.rejects(fs.access(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_monochrome.xml')));
   const iconSvg = await fs.readFile(path.join(root, 'app', 'assets', 'icons', 'icon.svg'), 'utf8');
   const artMaster = await fs.readFile(path.join(root, 'tools', 'icon-art.svg'), 'utf8');
@@ -433,13 +430,14 @@ try {
   const bootPage = await bootContext.newPage();
   await bootPage.route('**/js/app.js', (route) => route.abort());
   await bootPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await bootPage.waitForSelector('.boot__icon');
+  assert.equal(await bootPage.locator('.boot__icon').count(), 1);
+  assert.equal(await bootPage.locator('.boot').evaluate(el => getComputedStyle(el).opacity), '0', '动效开始前不闪现静态图标');
   await bootPage.waitForFunction(() => { const img = document.querySelector('.boot__icon'); return img.complete && img.naturalWidth === 192; });
   assert.equal(await bootPage.locator('.boot__icon').evaluate((img) => getComputedStyle(img).width), '96px');
   assert.equal(await bootPage.locator('.boot__icon').evaluate((img) => getComputedStyle(img).filter), 'none', '加载页图标不再叠加暗色投影/描边');
   await bootContext.close();
   await d.context.close();
-  pass('图标主体在自适应图标安全区内，启动图与系统窗口同色');
+  pass('图标主体在自适应图标安全区内，系统启动窗口不显示第二枚图标');
 
   const timings = {};
   for (const mode of ['normal', 'slow', 'system', 'setting']) {
@@ -449,42 +447,101 @@ try {
       window.intro = [];
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (frames, options) {
-        if (this.closest('.boot')) window.intro.push([this.className, options.duration, performance.now()]);
+        if (this.closest('.boot')) window.intro.push([this.className, options.duration, performance.now(), options.delay || 0]);
         return animate.call(this, frames, options);
       };
       const observer = new MutationObserver(() => {
+        if (!window.introEnd && document.querySelector('.boot__intro[hidden]')) {
+          window.introEnd = performance.now();
+          window.showingProgress = document.querySelector('.boot__line').offsetWidth > 0;
+        }
         if (document.querySelector('.empty-home')) {
           window.readyTime = performance.now();
           observer.disconnect();
         }
       });
-      observer.observe(document, { childList: true, subtree: true });
+      observer.observe(document, { childList: true, subtree: true, attributeFilter: ['hidden'] });
     }, mode);
     if (mode === 'slow') {
       await launch.route('**/js/db.js', async route => {
         const response = await route.fetch();
         const body = (await response.text()).replace('async function getAllBooks() {',
-          'async function getAllBooks() { await new Promise(r => setTimeout(r, 1200)); window.booksReady = performance.now();');
+          'async function getAllBooks() { await new Promise(r => setTimeout(r, 1600)); window.booksReady = performance.now();');
         await route.fulfill({ response, body });
       });
     }
     await launch.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await launch.waitForFunction(() => window.readyTime);
-    const { intro, ready, books } = await launch.evaluate(() => ({
+    const { intro, ready, books, end, progress } = await launch.evaluate(() => ({
       intro: window.intro, ready: window.readyTime, books: window.booksReady,
+      end: window.introEnd, progress: window.showingProgress,
     }));
-    timings[mode] = Math.round(ready - (intro[0]?.[2] ?? 0));
+    timings[mode] = intro.length ? Math.round(end - intro[0][2]) : 0;
     if (mode === 'normal' || mode === 'slow') {
       assert.deepEqual(intro.map(([target, duration]) => [target, duration]),
-        [['boot__icon', 520], ['boot__brand', 600], ['boot', 160]]);
-      assert.ok(timings[mode] >= 850);
-      if (mode === 'slow') assert.ok(books && intro[2][2] >= books && intro[2][2] - books < 500);
+        [['boot__icon', 720], ['boot__brand', 940], ['boot__intro', 180]]);
+      assert.equal(intro[1][3] + intro[1][1], intro[2][3], '应用名显现后接淡出');
+      assert.equal(intro[2][3] + intro[2][1], 1300, '开屏动效共 1.3 秒');
+      assert.ok(timings[mode] >= 1250 && timings[mode] < 1600);
+      if (mode === 'slow') assert.ok(progress && end < books && ready >= books, '慢读取不延长开场，等待时只显示进度条');
     } else {
       assert.deepEqual(intro, []);
     }
     await launch.close();
   }
   pass('开场与读取并行，系统和应用的减少动态效果均跳过开场', JSON.stringify(timings));
+
+  const shelf = await newPage(browser, logs);
+  const booksPage = shelf.page;
+  debugPage = booksPage;
+  await seed(booksPage);
+  await booksPage.evaluate(async () => {
+    const db = await import('./js/db.js');
+    await db.putBook({ id: 'empty', title: '海边露营', color: '#FF9A7C', createdAt: 1, updatedAt: 1 });
+  });
+  const reopen = async () => {
+    await booksPage.reload();
+    await booksPage.waitForFunction(() => window.__shilue?.getState().loaded);
+  };
+  const shelfIds = () => booksPage.locator('#screen .book-card').evaluateAll(cards => cards.map(card => card.dataset.bookId));
+  const changePin = async (id, pin, rank) => {
+    await booksPage.locator(`#screen .book-card[data-book-id="${id}"]`).click();
+    await booksPage.locator('#screen [data-action="open-book-menu"]').click();
+    const button = booksPage.locator('[data-menu-action="pin"]');
+    assert.equal((await button.innerText()).trim(), pin ? '置顶攻略册' : '取消置顶');
+    await button.click();
+    await button.waitFor({ state: 'detached' });
+    await booksPage.locator('#screen .post-top .book-pin').waitFor({ state: pin ? 'visible' : 'detached' });
+    if (rank) assert.equal(await booksPage.locator('#screen .gencover__number').textContent(), rank);
+    await booksPage.locator('#screen [data-action="back-book"]').click();
+    await booksPage.waitForSelector('#screen .book-card');
+  };
+  await reopen();
+  const initial = await shelfIds();
+  assert.equal(initial.length, 4);
+  assert.equal(initial[3], 'empty');
+  const updates = async () => Object.fromEntries((await state(booksPage)).books.map(b => [b.id, b.updatedAt]));
+  const originalDates = await updates();
+  await changePin('empty', true, 'No. 01');
+  assert.deepEqual(await shelfIds(), ['empty', ...initial.slice(0, 3)]);
+  await changePin(initial[2], true);
+  await reopen();
+  assert.deepEqual(await shelfIds(), [initial[2], 'empty', initial[0], initial[1]]);
+  assert.equal(await booksPage.locator('#screen .book-card .book-pin').count(), 2);
+  assert.match(await booksPage.locator('#screen .book-card').first().getAttribute('aria-label'), /已置顶/);
+  await booksPage.waitForTimeout(500);
+  await booksPage.screenshot({ path: path.join(screenshotDir, 'pinned-shelf.png') });
+  await booksPage.getByRole('button', { name: '列表视图' }).click();
+  await booksPage.waitForSelector('#screen .is-list .book-pin');
+  await changePin('empty', false, 'No. 04');
+  assert.deepEqual(await shelfIds(), [initial[2], initial[0], initial[1], 'empty']);
+  await changePin(initial[2], false);
+  await reopen();
+  assert.deepEqual(await shelfIds(), initial);
+  assert.deepEqual(await updates(), originalDates);
+  assert.equal(await booksPage.locator('.book-pin').count(), 0);
+  await shelf.context.close();
+  pass('空册与有图册都能置顶，重启保留顺序，切换布局、取消置顶和封面编号正确，更新时间不变');
 
   const storage = await newPage(browser, logs);
   debugPage = storage.page;

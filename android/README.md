@@ -32,7 +32,7 @@ npm test
 ```
 
 - `npm run test:stable` 覆盖导入、原图比对、排序、撤销、搜索与布局。
-- `npm run test:features` 覆盖分页、横滑、主题、图标、启动时序、示例清理和事务回滚。
+- `npm run test:features` 覆盖置顶与取消、分页、横滑、主题、图标、启动时序、示例清理和事务回滚。
 - 截图默认写入 `preview/screenshots/`。可通过 `PREVIEW_URL` 和 `TEST_OUTPUT` 指定预览地址与测试输出根目录。
 
 移动视口测试无法替代真机验证。发版前建议在手机上检查系统选图、手势返回、桌面图标裁切、旧版覆盖安装和大图库滑动。

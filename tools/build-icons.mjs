@@ -5,15 +5,15 @@ import { chromium } from 'playwright-core';
 
 // Original artwork drawn for 拾略 in the sunlit yellow / coral palette.
 // tools/icon-art.svg is the single vector master for web/PWA, Android adaptive
-// foreground and the opaque native splash bitmap. User icon.png is not read.
+// foreground. Android uses a transparent placeholder until the web intro.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const svgPath = path.join(here, 'icon-art.svg');
 const webOut = path.join(root, 'app', 'assets', 'icons');
 const resRoot = path.join(root, 'android', 'app', 'src', 'main', 'res');
 const nodpiOut = path.join(resRoot, 'drawable-nodpi');
-const splashOut = path.join(resRoot, 'drawable-xxxhdpi');
-await Promise.all([webOut, nodpiOut, splashOut].map((dir) => fs.mkdir(dir, { recursive: true })));
+const previewOut = path.join(root, 'preview');
+await Promise.all([webOut, nodpiOut, previewOut].map((dir) => fs.mkdir(dir, { recursive: true })));
 
 const svg = await fs.readFile(svgPath, 'utf8');
 await fs.writeFile(path.join(webOut, 'icon.svg'), svg, 'utf8');
@@ -52,17 +52,7 @@ try {
     </style>${['50%', '24%', '50% 50% 14% 50%'].map((radius) =>
       `<div style="border-radius:${radius}"><img src="data:image/png;base64,${png.toString('base64')}"></div>`
     ).join('')}`);
-    await page.screenshot({ path: path.join(root, 'preview', 'icon-masks.png') });
-    await page.close();
-  }
-
-  // Native splash: a completely opaque white 288dp canvas (1152px @4x).
-  // Its outer pixels are exactly the window colour, so neither system masks
-  // nor WebView/Android bitmap filtering can expose a dark/transparent fringe.
-  {
-    const page = await browser.newPage({ viewport: { width: 1152, height: 1152 }, deviceScaleFactor: 1 });
-    await page.setContent(`<!doctype html><html><head><style>html,body{margin:0;width:1152px;height:1152px;overflow:hidden;background:#FFFFFF}.art{position:absolute;left:276px;top:276px;width:600px;height:600px}.art svg{display:block;width:100%;height:100%}</style></head><body><div class="art">${svg}</div></body></html>`);
-    await page.screenshot({ path: path.join(splashOut, 'ic_splash_art.png'), type: 'png', omitBackground: false });
+    await page.screenshot({ path: path.join(previewOut, 'icon-masks.png') });
     await page.close();
   }
 } finally {
@@ -73,8 +63,6 @@ try {
 // launcher itself uses the padded ic_launcher_foreground.png generated above.
 await fs.writeFile(path.join(nodpiOut, 'ic_shilue_art.png'), pngs[512]);
 const adaptive = await fs.stat(path.join(nodpiOut, 'ic_launcher_foreground.png'));
-const splash = await fs.stat(path.join(splashOut, 'ic_splash_art.png'));
 console.log('Rendered original tools/icon-art.svg (sunny album):');
 console.log(`  Web/PWA icon-192.png ${pngs[192].length} bytes; icon-512.png ${pngs[512].length} bytes`);
 console.log(`  Android adaptive foreground (432px, padded photo mark) ${adaptive.size} bytes`);
-console.log(`  Android opaque white splash canvas (1152px) ${splash.size} bytes`);

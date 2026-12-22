@@ -2,6 +2,21 @@
 
 [下载最新版](https://github.com/KoeterQwQ/SHILUE/releases/latest) · [返回首页](README.md)
 
+## [v1.9.2](https://github.com/KoeterQwQ/SHILUE/releases/tag/v1.9.2)
+
+### 置顶攻略册
+
+打开常用的攻略册，点右上角「⋯」→「置顶攻略册」。可同时置顶多本，最近置顶的排在最前。网格和列表都会在册名前显示图钉，重启后保留顺序。选择「取消置顶」即可恢复按内容更新时间排序。
+
+![从攻略册菜单置顶，浅色网格和深色列表均在册名前显示图钉](docs/images/pinning.png)
+
+### 开屏
+
+- 移除系统启动窗口中的静态图标，只播放一次应用内的图标动效。
+- 动画含淡出共 1.3 秒。读取图库较慢时，图标按时退场，进度条继续提示加载。开启「减少动态效果」可跳过动画。
+
+[对比 v1.9.1 与 v1.9.2 的源码](https://github.com/KoeterQwQ/SHILUE/compare/v1.9.1...v1.9.2)
+
 ## [v1.9.1](https://github.com/KoeterQwQ/SHILUE/releases/tag/v1.9.1)
 
 以下变化以 GitHub 上一版 [v1.7.3](https://github.com/KoeterQwQ/SHILUE/releases/tag/v1.7.3) 为基准，包含 v1.8.0 和 v1.9.0 的本地迭代。

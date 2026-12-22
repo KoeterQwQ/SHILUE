@@ -756,12 +756,20 @@ html.has-layer .main-pager {
 
 .boot {
   min-height: 100dvh;
+  padding: 24px;
+}
+
+.boot,
+.boot__intro {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 24px;
+}
+
+.boot[data-pending] {
+  opacity: 0;
 }
 
 .boot__icon {
@@ -783,14 +791,18 @@ html.has-layer .main-pager {
 }
 
 .boot__line {
+  display: none;
   position: relative;
   width: 112px;
   height: 2px;
-  margin-top: 4px;
   overflow: hidden;
   border-radius: 2px;
   background: var(--line);
-  animation: boot-show .16s .9s backwards;
+}
+
+.boot__intro[hidden] + .boot__line {
+  display: block;
+  animation: boot-show .16s backwards;
 }
 
 @keyframes boot-show { from { opacity: 0; } }
@@ -993,6 +1005,23 @@ html.has-layer .main-pager {
   color: var(--ink);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.book-pin {
+  width: 16px;
+  height: 16px;
+  color: var(--primary-ink);
+  fill: currentColor;
+  stroke-width: 1.6;
+}
+
+.book-card__title .book-pin {
+  margin-right: 4px;
+  vertical-align: -0.14em;
+}
+
+.post-top__title .book-pin {
+  color: #d60b3f;
 }
 
 .book-card__meta {

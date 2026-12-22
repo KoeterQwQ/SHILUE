@@ -15,7 +15,7 @@ import {
   prefersReducedMotion,
 } from './util.js';
 
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.9.2';
 const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
 const BOOK_COLORS = [
   { hex: '#D2F26B', name: '青柠' },
@@ -273,7 +273,9 @@ function bookImages(bookId) {
 }
 
 function sortedBooks() {
-  return [...state.books].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Older records have no pinnedAt. Pinning never changes the content timestamp.
+  return [...state.books].sort((a, b) =>
+    (b.pinnedAt || 0) - (a.pinnedAt || 0) || b.updatedAt - a.updatedAt);
 }
 
 function resolveCover(book) {
@@ -508,7 +510,7 @@ function bookCardHTML(book, index, images = []) {
       <span class="book-card__check" aria-hidden="true">${icon('check')}</span>
     </span>
     <span class="book-card__copy">
-      <span class="book-card__title">${esc(book.title)}</span>
+      <span class="book-card__title">${book.pinnedAt ? icon('pin', 'book-pin') : ''}${esc(book.title)}</span>
       <span class="book-card__meta"><span class="dot" style="background:${safeColor(book.color)}"></span>${images.length ? `${images.length} 张 · ${relativeTime(book.updatedAt)}` : '暂无图片'}</span>
     </span>
   </button>`;
@@ -778,13 +780,14 @@ function syncBatchUI() {
       const id = card.dataset.bookId;
       const selected = active === 'books' && state.batchSelected.has(id);
       const title = card.querySelector('.book-card__title')?.textContent || '';
+      const label = `攻略册「${title}」${card.querySelector('.book-pin') ? '，已置顶' : ''}`;
       card.classList.toggle('is-selected', selected);
       if (active === 'books') {
         card.setAttribute('aria-pressed', String(selected));
-        card.setAttribute('aria-label', `${selected ? '取消选择' : '选择'}攻略册「${title}」`);
+        card.setAttribute('aria-label', `${selected ? '取消选择' : '选择'}${label}`);
       } else {
         card.removeAttribute('aria-pressed');
-        card.setAttribute('aria-label', `打开攻略册「${title}」`);
+        card.setAttribute('aria-label', `打开${label}`);
       }
     });
   }
@@ -974,7 +977,9 @@ function postNumber(value) {
 
 function postTopTitleHTML(book) {
   const label = state.selectMode ? '选择攻略图' : (book.isDemo ? `示例 · ${book.title}` : book.title);
-  return `<span class="post-top__dot" aria-hidden="true"></span><span>${esc(label)}</span>`;
+  const mark = book.pinnedAt && !state.selectMode
+    ? icon('pin', 'book-pin') : '<span class="post-top__dot" aria-hidden="true"></span>';
+  return `${mark}<span>${esc(label)}</span>`;
 }
 
 function postCaptionHTML(book, images, index) {
@@ -2059,6 +2064,10 @@ function openBookMenu() {
         <h2 class="sheet__title-truncate">${esc(book.title)}</h2>
       </div>
       <div class="menu-list">
+        <button type="button" class="menu-row" data-menu-action="pin">
+          <span class="menu-row__icon">${icon(book.pinnedAt ? 'pin-off' : 'pin')}</span>
+          <span class="menu-row__text"><strong>${book.pinnedAt ? '取消置顶' : '置顶攻略册'}</strong></span>
+        </button>
         <button type="button" class="menu-row" data-menu-action="edit">
           <span class="menu-row__icon">${icon('edit')}</span>
           <span class="menu-row__text"><strong>编辑名称和颜色</strong></span>
@@ -2081,7 +2090,27 @@ function openBookMenu() {
       dialog.querySelectorAll('[data-menu-action]').forEach((button) => {
         button.addEventListener('click', async () => {
           const action = button.dataset.menuAction;
-          if (action === 'edit') {
+          if (action === 'pin') {
+            button.disabled = true;
+            const pinnedAt = book.pinnedAt ? null : Date.now();
+            try {
+              const updated = await db.putBookPatch(book.id, { pinnedAt });
+              state.books = state.books.map(item => item.id === book.id ? updated : item);
+            } catch {
+              button.disabled = false;
+              showToast('保存失败，请重试');
+              return;
+            }
+            haptic();
+            await closeLayer(layer);
+            if (state.view === 'book' && state.bookId === book.id) {
+              // Keep the current photo and scroll position. Only empty covers have a rank.
+              screen.querySelector('.post-top__title').innerHTML = postTopTitleHTML(bookById(book.id));
+              const number = screen.querySelector('.gencover__number');
+              if (number) number.textContent = `No. ${postNumber(sortedBooks().findIndex(item => item.id === book.id) + 1)}`;
+            }
+            showToast(pinnedAt ? '已置顶到书架' : '已取消置顶', { duration: 1800 });
+          } else if (action === 'edit') {
             await closeLayer(layer);
             openBookForm({ mode: 'edit', bookId: book.id });
           } else if (action === 'reorder') {
@@ -4485,23 +4514,39 @@ window.__handleBack = function handleBack() {
   return false;
 };
 
-// Run once, in parallel with IndexedDB. A slow library only waits for the exit.
+const INTRO_DURATION_MS = 1300;
+const INTRO_FADE_MS = 180;
+
+// Run the entire timeline in parallel with IndexedDB, including the fade.
 async function playIntro(boot) {
-  if (!boot || effectiveReduceMotion() || !boot.animate) return;
+  if (!boot) return;
+  const intro = boot.querySelector('.boot__intro');
+  boot.removeAttribute('data-pending');
+  if (effectiveReduceMotion() || !intro.animate) {
+    intro.hidden = true;
+    return;
+  }
   const easing = 'cubic-bezier(.2,.8,.2,1)';
+  const fadeAt = INTRO_DURATION_MS - INTRO_FADE_MS;
+  const brandDelay = 180;
   const icon = boot.querySelector('.boot__icon');
   const brand = boot.querySelector('.boot__brand');
   icon.animate([
     { transform: 'scale(.92) rotate(-6deg)' },
     { transform: 'scale(1.04) rotate(2deg)', offset: .65 },
     { transform: 'none' },
-  ], { duration: 520, easing });
-  const reveal = brand.animate([
+  ], { duration: 720, easing });
+  brand.animate([
     { opacity: 0, transform: 'translateY(16px)' },
     { opacity: 1, transform: 'none', offset: .7 },
     { opacity: 1, transform: 'none' },
-  ], { delay: 140, duration: 600, easing, fill: 'backwards' });
-  await reveal.finished?.catch(() => {});
+  ], { delay: brandDelay, duration: fadeAt - brandDelay, easing, fill: 'backwards' });
+  const exit = intro.animate([{ opacity: 1 }, { opacity: 0 }], {
+    delay: fadeAt, duration: INTRO_FADE_MS, fill: 'forwards',
+  });
+  await exit.finished?.catch(() => {});
+  // The loading line is only visible if the library is still being read.
+  intro.hidden = true;
 }
 
 async function init() {
@@ -4515,10 +4560,6 @@ async function init() {
   try {
     const boot = screen.querySelector('.boot');
     const [books, images] = await Promise.all([db.getAllBooks(), db.getAllImages(), playIntro(boot)]);
-    if (boot?.animate && !effectiveReduceMotion()) {
-      const exit = boot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
-      await exit.finished?.catch(() => {});
-    }
     state.books = books;
     state.images = images;
     state.loaded = true;

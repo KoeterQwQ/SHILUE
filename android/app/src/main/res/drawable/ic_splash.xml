@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- API 26–30 启动徽标：不透明白底专用位图，外沿与窗口同色，无透明黑边。 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_splash_art" />
-</layer-list>
+<!-- Android 12+ 留空会回退到桌面图标，显式提供透明矢量图。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:pathData="M0,0H108V108H0Z" />
+</vector>

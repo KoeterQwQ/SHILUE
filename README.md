@@ -7,13 +7,13 @@
 <p align="center">把游戏攻略、旅行路线和食谱截图收进一本本图册，离线也能翻。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.1/Shilue-v1.9.1-debug.apk">下载 Android APK · v1.9.1</a></strong>
+  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.2/Shilue-v1.9.2-debug.apk">下载 Android APK · v1.9.2</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/releases">所有版本</a>
   &nbsp; · &nbsp; <a href="CHANGELOG.md">更新日志</a>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/issues">反馈问题</a>
 </p>
 
-<p align="center">Android 8.0 及以上 · 8.57 MiB · 无需账号</p>
+<p align="center">Android 8.0 及以上 · 8.46 MiB · 无需账号</p>
 
 ![拾略的书架、攻略册详情与深色模式图片页，展示内置示例](docs/images/overview.png)
 
@@ -38,6 +38,7 @@
 
 | 想做什么 | 操作 |
 | --- | --- |
+| 置顶攻略册 | 打开攻略册，点右上角「⋯」→「置顶攻略册」。可以置顶多本，最近置顶的排在最前。再次打开菜单即可取消。 |
 | 快速找图 | 按攻略册筛选，或搜索册名、图片名称和备注。不识别截图中的文字。 |
 | 记录出处 | 编辑图片备注，粘贴来源链接，之后可用系统浏览器打开。 |
 | 切换视图 | 左右滑动切换「书架」「图片」「我的」。书架可选网格或列表，图片可选标准或紧凑布局。 |
@@ -48,7 +49,7 @@
 
 从 [GitHub Releases](https://github.com/KoeterQwQ/SHILUE/releases/latest) 的 **Assets** 下载以 `.apk` 结尾的文件。仓库提供的是调试签名构建，`Source code` 压缩包用于开发。
 
-已安装本仓库的 v1.7.3 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
+已安装本仓库的 v1.7.3 或 v1.9.1 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
 
 > [!IMPORTANT]
 > 导入成功后，拾略会在应用内保存独立副本。删除相册里的源图不会移除这份副本。**卸载拾略或清除应用数据会删除收藏。** 目前没有云同步和整库导出功能，请为重要原图另留备份。
@@ -56,10 +57,10 @@
 <details>
 <summary>校验下载的 APK</summary>
 
-下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.1/Shilue-v1.9.1-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
+下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.2/Shilue-v1.9.2-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
 
 ```powershell
-Get-FileHash .\Shilue-v1.9.1-debug.apk -Algorithm SHA256
+Get-FileHash .\Shilue-v1.9.2-debug.apk -Algorithm SHA256
 ```
 
 </details>

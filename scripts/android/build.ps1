@@ -10,7 +10,7 @@
     可用 -JdkHome 或 JAVA_HOME 覆盖），不下载 JDK。
   * 网页资源：项目根 app/ 有 index.html 时直接作为 assets 源目录打包；否则用 android/app/placeholder-assets 占位。
     （由 android/app/build.gradle 判断；本脚本再次校验 APK 内 assets 与源目录逐文件 SHA256 一致。）
-  * 输出：dist/拾略-v1.9.1-debug.apk（+ .sha256、build-info.txt）。
+  * 输出：dist/拾略-v1.9.2-debug.apk（+ .sha256、build-info.txt）。
   * 校验：aapt2 dump badging、apksigner verify、zipalign -c、APK 内 assets 与源目录逐文件比对。
     （旧 aapt.exe 打不开含中文的路径，因此用 build-tools 34 自带的 aapt2。）
   * 若 .tooling 工具链缺失，会自动调用 scripts/android/setup-toolchain.ps1（仅写入 .tooling/）。
@@ -59,7 +59,7 @@ $androidUserHome = Join-Path $toolingDir 'android-user'
 $homeDir = Join-Path $toolingDir 'home'
 $tempDir = Join-Path $toolingDir 'tmp'
 $distDir = Join-Path $projectRoot 'dist'
-$apkName = '拾略-v1.9.1-debug.apk'
+$apkName = '拾略-v1.9.2-debug.apk'
 $apkOut = Join-Path $distDir $apkName
 
 foreach ($dir in @($gradleUserHome, $androidUserHome, $homeDir, $tempDir, $distDir)) {
@@ -227,7 +227,7 @@ if (-not $SkipVerify) {
         })
     foreach ($line in $badgeSummary) { Write-Host "  [aapt2] $line" }
 
-    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='15' versionName='1\.9\.1'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 15 / 1.9.1）'
+    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='16' versionName='1\.9\.2'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 16 / 1.9.2）'
     Assert-True ($badging -match "(?m)^sdkVersion:'26'\r?$") 'minSdk 应为 26'
     Assert-True ($badging -match "(?m)^targetSdkVersion:'34'\r?$") 'targetSdk 应为 34'
     Assert-True ($badging -match "(?m)^application-label:'拾略'\r?$") '应用名应为「拾略」'
@@ -384,7 +384,7 @@ if (-not $SkipVerify) {
     $adaptive33 = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\mipmap-anydpi-v33\ic_launcher.xml') -Raw -Encoding UTF8
     $splash = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\drawable\ic_splash.xml') -Raw -Encoding UTF8
     $colors = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\values\colors.xml') -Raw -Encoding UTF8
-    Assert-True ($adaptive -match '@drawable/ic_launcher_foreground' -and $adaptive33 -match '@drawable/ic_launcher_foreground' -and $colors -match 'ic_launcher_background">#FFE891' -and $splash -match 'ic_splash_art') '原生自适应应使用烘焙安全区的前景PNG，旧系统启动徽标应改用不透明白底专用图'
+    Assert-True ($adaptive -match '@drawable/ic_launcher_foreground' -and $adaptive33 -match '@drawable/ic_launcher_foreground' -and $colors -match 'ic_launcher_background">#FFE891') '原生自适应应使用烘焙安全区的前景PNG'
     Assert-True (-not ($adaptive33 -match 'monochrome') -and -not (Test-Path -LiteralPath (Join-Path $androidDir 'app\src\main\res\drawable\ic_launcher_monochrome.xml'))) 'Android 13 单色层仍指向旧图标，应移除'
     $foregroundPng = Join-Path $androidDir 'app\src\main\res\drawable-nodpi\ic_launcher_foreground.png'
     $foregroundXml = Join-Path $androidDir 'app\src\main\res\drawable\ic_launcher_foreground.xml'
@@ -394,14 +394,10 @@ if (-not $SkipVerify) {
     $foregroundWidth = ([int]$foregroundBytes[16] -shl 24) -bor ([int]$foregroundBytes[17] -shl 16) -bor ([int]$foregroundBytes[18] -shl 8) -bor [int]$foregroundBytes[19]
     $foregroundHeight = ([int]$foregroundBytes[20] -shl 24) -bor ([int]$foregroundBytes[21] -shl 16) -bor ([int]$foregroundBytes[22] -shl 8) -bor [int]$foregroundBytes[23]
     Assert-True ($foregroundWidth -eq 432 -and $foregroundHeight -eq 432 -and $foregroundBytes[25] -eq 6) '自适应前景必须是432×432 RGBA PNG：108dp画布，内嵌约176px(44dp)照片书签与透明安全区'
-    $splashPng = Join-Path $androidDir 'app\src\main\res\drawable-xxxhdpi\ic_splash_art.png'
-    Assert-True (Test-Path -LiteralPath $splashPng) '缺少Android专用不透明白底启动图'
-    $splashBytes = [IO.File]::ReadAllBytes($splashPng)
-    $splashWidth = ([int]$splashBytes[16] -shl 24) -bor ([int]$splashBytes[17] -shl 16) -bor ([int]$splashBytes[18] -shl 8) -bor [int]$splashBytes[19]
-    $splashHeight = ([int]$splashBytes[20] -shl 24) -bor ([int]$splashBytes[21] -shl 16) -bor ([int]$splashBytes[22] -shl 8) -bor [int]$splashBytes[23]
-    Assert-True ($splashWidth -eq 1152 -and $splashHeight -eq 1152 -and $splashBytes[25] -eq 2) 'Android启动图必须是1152×1152不透明RGB白底专用PNG，不能带alpha黑边'
+    $baseTheme = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\values\themes.xml') -Raw -Encoding UTF8
     $splashTheme = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\values-v31\themes.xml') -Raw -Encoding UTF8
-    Assert-True ($splashTheme -match 'windowSplashScreenAnimatedIcon">@drawable/ic_splash_art' -and $splashTheme -match 'windowSplashScreenIconBackgroundColor">@color/cream') 'Android 12+ 启动画面应直接显示不透明白底专用图，并保留白色遮罩底，彻底避免透明图黑圈'
+    Assert-True ($baseTheme -match 'windowBackground">@color/cream<') 'Android 8–11 的启动窗口应只显示底色'
+    Assert-True ($splashTheme -match 'windowSplashScreenAnimatedIcon">@drawable/ic_splash<' -and $splashTheme -match 'windowSplashScreenIconBackgroundColor">@android:color/transparent<' -and $splash -match 'android:fillColor="#00000000"') 'Android 12+ 应使用透明占位图，避免重复显示启动图标'
     Assert-True ($stylesSource -match '\.boot__icon\s*\{[^}]*width:\s*96px[^}]*object-fit:\s*contain;' -and -not ([regex]::Match($stylesSource, '\.boot__icon\s*\{[^}]*\}').Value -match 'drop-shadow|filter:')) 'Web 加载页图标不应叠加暗色投影/描边，避免出现黑圈'
     Assert-True ($appSource -match 'class="brand-mark ' -and $appSource -match 'assets/icons/icon-192.png' -and $appSource -match 'assets/icons/album.svg' -and (Test-Path -LiteralPath (Join-Path $assetSourceRoot 'assets/icons/album.svg'))) '应用内品牌标识和空书架插画缺失'
     $artMasterPath = Join-Path $projectRoot 'tools\icon-art.svg'
@@ -411,7 +407,7 @@ if (-not $SkipVerify) {
     Assert-True ($artMaster -match 'id="mark"' -and $artMaster -match 'id="ribbon"' -and $artMaster -match '#FFE891' -and $webSvg -ceq $artMaster) '图标应为独立重绘的晴日图册矢量图标，发布icon.svg需与tools母稿一致'
     Assert-True ((Get-Content -LiteralPath (Join-Path $assetSourceRoot 'index.html') -Raw -Encoding UTF8) -match 'class="boot__icon"' -and (Get-Content -LiteralPath (Join-Path $assetSourceRoot 'manifest.webmanifest') -Raw -Encoding UTF8) -match 'assets/icons/icon-512.png') 'Web 加载图标或 manifest 图标未切换'
     Write-Host '  [webview] assetLoader.shouldInterceptRequest 已接线；INTERNET 权限存在；全面屏 insets 与 setOverlayBars 桥接存在'
-    Write-Host '  [webview] 攻略册安全区/无拉伸转场、图片窗口释放、原生主页滑屏与底部导航、暗色对比、烘焙前景与不透明启动图检查通过'
+    Write-Host '  [webview] 攻略册安全区/无拉伸转场、图片窗口释放、原生主页滑屏与底部导航、暗色对比、烘焙前景与单次开屏图标检查通过'
     Write-Host '[verify] 全部通过：aapt2 / apksigner / zipalign / assets 完整性'
 } else {
     Write-Warning '已按 -SkipVerify 跳过 aapt2 / apksigner / zipalign / assets 校验。'
@@ -449,8 +445,8 @@ $assetLabelShort = if ($webIntegrated) { 'app/ (integrated)' } else { 'android/a
 $buildInfo = @(
     'app=拾略'
     'package=com.shilue.app'
-    'versionName=1.9.1'
-    'versionCode=15'
+    'versionName=1.9.2'
+    'versionCode=16'
     'channel=official'
     'minSdk=26'
     'targetSdk=34'
