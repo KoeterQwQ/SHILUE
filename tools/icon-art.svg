@@ -1,123 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="拾略攻略图册图标">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="拾略 · 晴日图册">
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFF9E2"/>
-      <stop offset=".48" stop-color="#F2F0C9"/>
-      <stop offset="1" stop-color="#C9E29B"/>
+    <linearGradient id="sunlight" x2=".35" y2="1">
+      <stop stop-color="#FFF9CA"/><stop offset=".55" stop-color="#FFE891"/><stop offset="1" stop-color="#FFCA5D"/>
     </linearGradient>
-    <radialGradient id="glow" cx=".22" cy=".12" r=".85">
-      <stop offset="0" stop-color="#FFFFF4" stop-opacity=".96"/>
-      <stop offset=".62" stop-color="#FFFFF4" stop-opacity=".18"/>
-      <stop offset="1" stop-color="#FFFFF4" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2B684D"/>
-      <stop offset=".52" stop-color="#1D543D"/>
-      <stop offset="1" stop-color="#123C2D"/>
+    <linearGradient id="cloth" x1=".1" y1="0" x2=".7" y2="1">
+      <stop stop-color="#FFAB73"/><stop offset=".38" stop-color="#FF7154"/><stop offset="1" stop-color="#F32B56"/>
     </linearGradient>
-    <linearGradient id="pageL" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFF9E5"/>
-      <stop offset=".7" stop-color="#F6EBC7"/>
-      <stop offset="1" stop-color="#E9D9A9"/>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#FFF9BF"/><stop offset=".4" stop-color="#FFDD62"/><stop offset=".78" stop-color="#F8A22D"/><stop offset="1" stop-color="#FFDC60"/>
     </linearGradient>
-    <linearGradient id="pageR" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFFDF0"/>
-      <stop offset=".64" stop-color="#FBF1D4"/>
-      <stop offset="1" stop-color="#EDDDB3"/>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#049BE6"/><stop offset=".57" stop-color="#74E1FA"/><stop offset="1" stop-color="#FFEBBA"/>
     </linearGradient>
-    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#E4F58D"/>
-      <stop offset="1" stop-color="#B6D95C"/>
+    <linearGradient id="sea" x2=".22" y2="1">
+      <stop stop-color="#0083CD"/><stop offset=".6" stop-color="#00C1CA"/><stop offset="1" stop-color="#8EF8DB"/>
     </linearGradient>
-    <linearGradient id="photoSky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#E8F2C3"/>
-      <stop offset="1" stop-color="#A9D391"/>
+    <linearGradient id="ribbon" x2="1" y2=".5">
+      <stop stop-color="#1B5EB7"/><stop offset=".55" stop-color="#24B0F3"/><stop offset="1" stop-color="#087FD3"/>
     </linearGradient>
-    <filter id="bookShadow" x="-30%" y="-30%" width="160%" height="180%">
-      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#294A2E" flood-opacity=".3"/>
-    </filter>
-    <filter id="groundBlur" x="-30%" y="-150%" width="160%" height="400%">
-      <feGaussianBlur stdDeviation="8"/>
-    </filter>
-    <clipPath id="tileClip">
-      <rect x="40" y="40" width="432" height="432" rx="116"/>
-    </clipPath>
-    <clipPath id="photoClip">
-      <rect x="160" y="174" width="68" height="58" rx="12"/>
-    </clipPath>
+    <clipPath id="picture"><rect x="180" y="156" width="182" height="170" rx="17"/></clipPath>
+    <g id="loop">
+      <circle cx="142" r="14" fill="#B72544"/>
+      <circle cx="142" r="10" fill="#813244"/>
+      <rect x="94" y="-8" width="55" height="22" rx="11" fill="#A83C32"/>
+      <rect x="94" y="-12" width="55" height="21" rx="10.5" fill="url(#gold)"/>
+      <path d="M104-7h31" stroke="#FFFAD7" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path id="spark" d="M0-23Q4-4 20 0 4 4 0 23-4 4-20 0-4-4 0-23Z"/>
   </defs>
-
-  <!-- Pastel tile: transparent outside, warm cream to soft leaf-green inside. -->
-  <g clip-path="url(#tileClip)">
-    <rect x="40" y="40" width="432" height="432" fill="url(#tile)"/>
-    <rect x="40" y="40" width="432" height="432" fill="url(#glow)"/>
-    <path d="M320 40h152v226C404 250 340 200 316 130c-14-42-8-72 4-90Z" fill="#B7D788" opacity=".28"/>
-    <path d="M40 326c82-18 138 10 176 76l24 70H40Z" fill="#B3D587" opacity=".2"/>
-
-    <!-- Quiet route lines and floating paper-like dots behind the book. -->
-    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
-      <path d="M330 77c64 22 105 70 116 136" stroke-width="4" opacity=".58"/>
-      <path d="M344 63c75 28 119 78 133 148" stroke-width="2" opacity=".36"/>
-    </g>
-    <g fill="#759D5D" opacity=".34">
-      <circle cx="111" cy="94" r="4"/><circle cx="132" cy="111" r="2.6"/><circle cx="95" cy="120" r="2.2"/>
-      <circle cx="397" cy="327" r="4"/><circle cx="417" cy="306" r="2.5"/><circle cx="420" cy="338" r="2.1"/>
-    </g>
-    <circle cx="406" cy="119" r="16" fill="#F4A77D"/>
-    <circle cx="406" cy="119" r="23" fill="none" stroke="#F4A77D" stroke-width="3" opacity=".42"/>
-
-    <!-- Soft contact shadow on the pastel tile. -->
-    <ellipse cx="256" cy="407" rx="131" ry="16" fill="#39532F" opacity=".25" filter="url(#groundBlur)"/>
-
-    <g transform="rotate(-5 256 256)">
-      <!-- Forest-green cloth cover. -->
-      <g filter="url(#bookShadow)">
-        <rect x="102" y="94" width="308" height="322" rx="38" fill="url(#cover)" stroke="#0E3024" stroke-width="4"/>
+  <rect id="tile" x="32" y="32" width="448" height="448" rx="112" fill="url(#sunlight)"/>
+  <g id="mark" transform="rotate(-9 256 256)">
+    <rect x="115" y="126" width="275" height="292" rx="42" fill="#C97026" opacity=".19"/>
+    <rect x="112" y="116" width="282" height="293" rx="40" fill="#C52840"/>
+    <rect x="129" y="122" width="257" height="275" rx="31" fill="#FFDE9F"/>
+    <rect x="129" y="117" width="257" height="272" rx="28" fill="#FFFBEB"/>
+    <path d="M172 391h177q25 0 34-18" fill="none" stroke="#FFBD60" stroke-width="3"/>
+    <path d="M298 349h48v80l-24-15-24 15Z" fill="#10589B"/>
+    <path d="M298 346h48v78l-24-16-24 16Z" fill="url(#ribbon)"/>
+    <rect x="111" y="99" width="283" height="282" rx="38" fill="#D82E45"/>
+    <rect x="111" y="92" width="283" height="281" rx="38" fill="url(#cloth)"/>
+    <path d="M116 139v-8q0-34 34-34h202q20 0 30 13" stroke="#FFD198" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M154 99v267" stroke="#B8323B" stroke-width="5" opacity=".42"/>
+    <path d="M158 99v267" stroke="#FFA67A" stroke-width="3"/>
+    <use href="#loop" y="152"/><use href="#loop" y="232"/><use href="#loop" y="312"/>
+    <g transform="rotate(5 272 235)">
+      <rect x="171" y="150" width="203" height="206" rx="26" fill="#B72145" opacity=".55"/>
+      <rect x="168" y="144" width="206" height="204" rx="26" fill="#FFFDF3"/>
+      <g clip-path="url(#picture)">
+        <path d="M180 156h182v115H180z" fill="url(#sky)"/>
+        <circle cx="234" cy="204" r="29" fill="#FFF9CF"/>
+        <circle cx="234" cy="204" r="24" fill="url(#gold)"/>
+        <path d="M165 226q8-19 29-15 17-18 35 4 17-1 20 11m32-30q4-13 19-12 17-23 31 2 11 0 15 10" fill="#FFFDF5"/>
+        <path d="M174 222q29 0 54 24l37 24h-94M380 198l-55 31-20 4-52 38h122" fill="#219B99"/>
+        <path d="M170 232q30 1 62 23l22 10h-84m136-7 34-24 38-12v43h-89" fill="#0D7282"/>
+        <path d="M180 259h182v70H180z" fill="url(#sea)"/>
+        <path d="M185 267h45m-17 9h31m53 2h63m-28 11h28m-174 17h50m23 7h22" stroke="#D8FFED" stroke-width="4" stroke-linecap="round"/>
+        <path d="M278 213l-32 55h32Z" fill="#FFFEF2"/>
+        <path d="M284 231v37h23Z" fill="#FFCF58"/>
+        <path d="M241 273h70l-11 12h-49Z" fill="#F53C56"/>
+        <path d="M236 288h75" stroke="#FFFCED" stroke-width="5" stroke-linecap="round"/>
       </g>
-      <rect x="112" y="104" width="288" height="302" rx="30" fill="none" stroke="#89B995" stroke-width="2" opacity=".38"/>
-      <path d="M226 398h60" fill="none" stroke="#D8ED92" stroke-width="4" stroke-linecap="round" opacity=".46"/>
-
-      <!-- Open cream pages. -->
-      <path d="M256 151C224 131 180 125 140 134v236c40-10 84-2 116 19Z" fill="url(#pageL)" stroke="#153D2E" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M256 151c32-20 76-26 116-17v236c-40-10-84-2-116 19Z" fill="url(#pageR)" stroke="#153D2E" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M248 153c-28-15-62-20-99-15v220c31-4 66 2 99 18Z" fill="#8C7A4D" opacity=".1"/>
-      <path d="M256 153v233" fill="none" stroke="#143A2C" stroke-width="6" stroke-linecap="round"/>
-
-      <!-- Left page: a little saved gameplay screenshot and caption strokes. -->
-      <g clip-path="url(#photoClip)">
-        <rect x="160" y="174" width="68" height="58" fill="url(#photoSky)"/>
-        <circle cx="211" cy="191" r="9" fill="#FFD58C"/>
-        <path d="M156 233l26-31 18 17 13-12 21 24v9h-78Z" fill="#245840"/>
-        <path d="M156 233l26-31 8 8-20 25h-14Z" fill="#78AE7A" opacity=".9"/>
-        <path d="M192 232l15-12 26 16v4h-41Z" fill="#174734" opacity=".68"/>
-      </g>
-      <rect x="160" y="174" width="68" height="58" rx="12" fill="none" stroke="#1B4937" stroke-width="4"/>
-      <path d="M162 251h62M162 267h43" fill="none" stroke="#295A45" stroke-width="7" stroke-linecap="round" opacity=".72"/>
-      <path d="M162 284h27" fill="none" stroke="#91A476" stroke-width="6" stroke-linecap="round" opacity=".7"/>
-      <circle cx="219" cy="284" r="5" fill="#9EC75E"/>
-
-      <!-- Right page: dotted walkthrough route from start to the coral star. -->
-      <path d="M300 339c-24-20 35-36 21-66-8-17-11-33 20-58" fill="none" stroke="#315F49" stroke-width="5" stroke-linecap="round" stroke-dasharray=".5 13" opacity=".8"/>
-      <circle cx="300" cy="339" r="11" fill="#D4ED79" stroke="#173F30" stroke-width="4"/>
-      <circle cx="300" cy="339" r="3.2" fill="#173F30"/>
-      <g transform="translate(342 211) rotate(8)">
-        <path d="M0-19 5.8-6.3 19.5-4.5 9.3 4.7 12.1 18.3 0 11.3-12.1 18.3-9.3 4.7-19.5-4.5-5.8-6.3Z" fill="#F5A177" stroke="#173F30" stroke-width="3.5" stroke-linejoin="round"/>
-      </g>
-
-      <!-- Lime bookmark ribbon and embossed star. -->
-      <path d="M313 91h37v116l-18.5-18L313 207Z" fill="url(#ribbon)" stroke="#173F30" stroke-width="4" stroke-linejoin="round"/>
-      <path d="m331.5 119 5 10.4 11.5 1.6-8.3 8 2 11.4-10.2-5.4-10.2 5.4 2-11.4-8.3-8 11.5-1.6Z" fill="#1B4938" opacity=".9"/>
-      <path d="M320 97h7" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".54"/>
     </g>
-
-    <!-- Small cream sparkle balances the dark book silhouette. -->
-    <g fill="#FFF9DD" stroke="#A4BC77" stroke-width="2" stroke-linejoin="round">
-      <path d="m92 89 5.5 14.5L112 109l-14.5 5.5L92 129l-5.5-14.5L72 109l14.5-5.5Z"/>
-      <path d="m420 350 3.5 8.5 8.5 3.5-8.5 3.5-3.5 8.5-3.5-8.5-8.5-3.5 8.5-3.5Z"/>
-    </g>
-    <circle cx="112" cy="143" r="4.5" fill="#FFFFFF" opacity=".8"/>
-    <circle cx="394" cy="369" r="3.5" fill="#FFFFFF" opacity=".72"/>
+    <path d="M349 284l13 21 24 4-17 18 3 24-23-10-22 10 2-24-17-18 25-4Z" fill="#E0542C" stroke="#E0542C" stroke-width="11" stroke-linejoin="round"/>
+    <path d="M349 279l13 21 24 4-17 18 3 24-23-10-22 10 2-24-17-18 25-4Z" fill="url(#gold)" stroke="white" stroke-width="8" stroke-linejoin="round"/>
+    <use href="#spark" x="375" y="137" fill="#FFFDE2"/>
+    <circle cx="342" cy="119" r="6" fill="#FFFDE2"/>
   </g>
-
-  <rect x="40.75" y="40.75" width="430.5" height="430.5" rx="115.5" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity=".55"/>
 </svg>

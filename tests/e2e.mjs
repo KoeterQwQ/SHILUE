@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
-const previewDir = path.join(projectRoot, 'preview');
+const previewDir = process.env.TEST_OUTPUT || path.join(projectRoot, 'preview');
 const screenshotDir = path.join(previewDir, 'screenshots');
 const albumDir = path.join(projectRoot, '.tooling', 'tmp', 'e2e-album');
 const baseUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:4173/';
@@ -197,7 +197,7 @@ let mainContext;
 let exitCode = 0;
 
 try {
-  step('01 · 上一版首页恢复 / 新建攻略册 / 相册导入');
+  step('01 · 空书架 / 新建攻略册 / 相册导入');
   const main = await makePage(browser);
   mainContext = main.context;
   const { page, logs } = main;
@@ -205,14 +205,14 @@ try {
   let state = await getState(page);
   assert.equal(state.view, 'home');
   assert.equal(state.books.length, 0);
-  assert.equal(await page.evaluate(() => window.__shilue.version), '1.7.3');
+  assert.equal(await page.evaluate(() => window.__shilue.version), '1.9.1');
   assert.equal(await page.locator('.empty-home').count(), 1);
   assert.equal(await page.locator('.hero-art').count(), 1);
   assert.equal((await page.locator('.empty-title').innerText()).replace(/\s+/g, ''), '好攻略，不再走散。');
-  assert.equal(await page.locator('.trust-row li').count(), 3);
-  assert.equal(await page.locator('.empty-home [data-action="new-book"]').count(), 0, '空态不再堆叠正文大按钮');
-  assert.equal(await page.locator('.home-top [data-action="new-book"]').count(), 1, '只保留顶栏一个加号新建入口');
-  assert.equal(await page.locator('[data-action="seed-demo"]').count(), 0, '空态不保留第二个示例按钮');
+  assert.equal(await page.locator('.trust-row li').count(), 0);
+  assert.equal(await page.locator('.empty-home [data-action="new-book"]').count(), 1, '空书架显示主操作按钮');
+  assert.equal(await page.locator('.home-top [data-action="new-book"]').count(), 0, '空书架隐藏重复入口');
+  assert.equal(await page.locator('#screen [data-action="seed-demo"]').count(), 0, '空态不保留第二个示例按钮');
   assert.equal(await page.locator('.home-signoff').count(), 0, '旧版英文落款应已删除');
   assert.deepEqual((await page.locator('#dock .dock__item').allInnerTexts()).map((text) => text.trim()), ['书架', '图片', '我的']);
   assert.equal(await page.locator('#dock [data-view="images"]').count(), 1);
@@ -223,15 +223,15 @@ try {
   assert.equal(await page.evaluate(() => window.__handleBack()), false);
   await auditPage(page, 'home-empty');
   await shot(page, '01-home-empty');
-  pass('上一版首页恢复：插画、大标题、信任行、三栏底栏都在；仅清掉英文口号和落款');
+  pass('空书架展示插画、单一新建入口与三栏底部导航');
 
-  await page.locator('.home-top [data-action="new-book"]').click();
+  await page.locator('.empty-home [data-action="new-book"]').click();
   await page.waitForSelector('#book-form');
   await page.waitForTimeout(460);
   await auditPage(page, 'new-book-sheet');
   await shot(page, '02-new-book');
   await page.locator('#book-submit').click();
-  assert.equal(await page.locator('#book-title-error').innerText(), '请填写游戏名');
+  assert.equal(await page.locator('#book-title-error').innerText(), '请填写攻略册名称');
   await page.locator('#book-title-input').fill('雾港夜航');
   await page.locator('.swatch').nth(1).click();
   await page.locator('#book-submit').click();
@@ -245,8 +245,10 @@ try {
   assert.equal(state.books[0].color, '#FF9A7C');
   assert.equal(await page.locator('.post-top__title').innerText(), '雾港夜航');
   assert.equal(await page.locator('.post-title').innerText(), '雾港夜航');
-  assert.equal(await page.locator('.post-note').innerText(), '还没有图片，先收一张攻略图。');
+  assert.equal(await page.locator('.post-note').innerText(), '从相册选择图片，可一次添加多张。');
   assert.equal(await page.locator('.post-slide--empty').count(), 1);
+  assert.equal(await page.locator('.post-slide--empty .gencover__initial').textContent(), '雾');
+  assert.equal(await page.locator('.post-slide--empty .gencover__number').textContent(), 'No. 01');
   assert.equal(await page.locator('.post-top .post-top__btn').count(), 2);
   await assertPostSplit(page, 'empty-post');
   await auditPage(page, 'empty-post', { fixed: true });
@@ -272,7 +274,7 @@ try {
     await page.locator('[data-import-name]').nth(index).fill(names[index]);
   }
   assert.equal(await page.locator('.sheet__head h2').innerText(), '已保存');
-  assert.ok((await page.locator('.sheet__sub').innerText()).includes('3 张攻略图'));
+  assert.ok((await page.locator('.sheet__sub').innerText()).includes('3 张'));
   assert.equal(await page.locator('.sheet .eyebrow').count(), 0, '导入命名页已去掉英文小标题');
   await shot(page, '04-import-names');
   await page.locator('#import-save-names').click();
@@ -606,7 +608,9 @@ try {
   state = await getState(page);
   assert.equal(state.selectMode, false);
   assert.equal(await page.locator('.post-slide--empty').count(), 1);
-  assert.equal(await page.locator('.post-note').innerText(), '还没有图片，先收一张攻略图。');
+  assert.equal(await page.locator('.post-slide--empty .gencover__initial').textContent(), '雾');
+  assert.equal(await page.locator('.post-slide--empty .gencover__number').textContent(), 'No. 01');
+  assert.equal(await page.locator('.post-note').innerText(), '从相册选择图片，可一次添加多张。');
   await page.locator('[data-toast-action]').click();
   await page.waitForFunction(() => window.__shilue.getState().images.length === 2);
   await page.waitForFunction(() => document.querySelectorAll('.post-slide[data-id]').length === 2);
@@ -628,13 +632,13 @@ try {
   await page.waitForTimeout(850);
   assert.equal(await page.locator('#all-grid .shot-card').count(), 2);
   assert.equal(await page.locator('.filter-chip').count(), 2);
-  assert.ok((await page.locator('#all-result-count').innerText()).includes('2 张攻略图'));
+  assert.ok((await page.locator('#all-result-count').innerText()).includes('2 张'));
   await auditPage(page, 'all-images');
   await shot(page, '16-images-grid');
   await page.locator('#all-search').fill('无伤');
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#all-grid .shot-card').count(), 1);
-  assert.ok((await page.locator('#all-result-count').innerText()).includes('1 张攻略图'));
+  assert.ok((await page.locator('#all-result-count').innerText()).includes('1 张'));
   await page.locator('#all-grid .shot-card__main').click();
   await page.waitForSelector('dialog[data-layer-kind="viewer"][open]');
   await waitImageReady(page);
@@ -669,17 +673,17 @@ try {
   await page.locator('.post-top [data-action="back-book"]').click();
   await page.waitForFunction(() => window.__shilue.getState().view === 'home');
   await page.waitForTimeout(760);
-  const homeAlignmentSelectors = ['.home-top', '.brand', '.home-top__actions', '.home-intro', '.home-intro h1', '.shelf-bubble', '.section-head', '.book-card', '.home-foot', '#dock'];
+  const homeAlignmentSelectors = ['.home-top', '.brand', '.topbar__actions', '.home-intro', '.home-intro h1', '.layout-group', '.book-grid', '.book-card', '#dock'];
   const homeLightRects = await layoutRects(page, homeAlignmentSelectors);
   await page.locator('#dock [data-view="settings"]').click();
   await page.waitForFunction(() => window.__shilue.getState().view === 'settings');
   await page.waitForTimeout(600);
-  assert.equal(await page.locator('.page-title').innerText(), '我的拾略');
+  assert.equal(await page.locator('#screen .page-title').innerText(), '我的');
   assert.equal(await page.locator('.vault-card').count(), 1);
   assert.equal(await page.locator('.promise-card').count(), 0, '设置页不再保留三行长承诺说明');
   assert.equal(await page.locator('.data-note').count(), 1);
-  assert.ok((await page.locator('.settings-foot').innerText()).includes('v1.7.3'));
-  const settingsAlignmentSelectors = ['.page-head', '.settings-main', '.vault-card', '.settings-group', '.setting-row', '.settings-foot', '#dock'];
+  assert.ok((await page.locator('.settings-foot').innerText()).includes('v1.9.1'));
+  const settingsAlignmentSelectors = ['#screen .page-head', '.settings-main', '.vault-card', '.settings-group', '.setting-row', '.settings-foot', '#dock'];
   const settingsLightRects = await layoutRects(page, settingsAlignmentSelectors);
   await auditPage(page, 'settings-light');
   await shot(page, '19-settings-light');
@@ -687,17 +691,17 @@ try {
   await page.waitForFunction(() => window.__shilue.getState().theme === 'dark');
   await page.waitForTimeout(780);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#0F1612');
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#161616');
   const settingsDarkRects = await layoutRects(page, settingsAlignmentSelectors);
-  assertRectsStable(settingsLightRects, settingsDarkRects, '设置页 奶油纸 → 墨夜');
-  assert.equal(await page.locator('.setting-row[data-action="toggle-theme"] .setting-row__text small').innerText(), '墨夜');
+  assertRectsStable(settingsLightRects, settingsDarkRects, '设置页 浅色 → 深色');
+  assert.equal(await page.locator('.setting-row[data-action="toggle-theme"] .setting-row__text strong').innerText(), '深色模式');
   assert.equal(await page.locator('.setting-row[data-action="toggle-theme"]').getAttribute('aria-checked'), 'true');
   await shot(page, '20-settings-dark');
   await page.locator('#dock [data-view="home"]').click();
   await page.waitForFunction(() => window.__shilue.getState().view === 'home');
   await page.waitForTimeout(750);
   const homeDarkRects = await layoutRects(page, homeAlignmentSelectors);
-  assertRectsStable(homeLightRects, homeDarkRects, '书架 奶油纸 → 墨夜');
+  assertRectsStable(homeLightRects, homeDarkRects, '书架 浅色 → 深色');
   await shot(page, '21-home-dark');
   await page.locator('#dock [data-view="settings"]').click();
   await page.waitForFunction(() => window.__shilue.getState().view === 'settings');
@@ -706,8 +710,8 @@ try {
   await page.waitForFunction(() => window.__shilue.getState().theme === 'light');
   await page.waitForTimeout(720);
   const settingsBackLightRects = await layoutRects(page, settingsAlignmentSelectors);
-  assertRectsStable(settingsDarkRects, settingsBackLightRects, '设置页 墨夜 → 奶油纸');
-  assert.equal(await page.locator('.setting-row[data-action="toggle-theme"] .setting-row__text small').innerText(), '奶油纸');
+  assertRectsStable(settingsDarkRects, settingsBackLightRects, '设置页 深色 → 浅色');
+  assert.equal(await page.locator('.setting-row[data-action="toggle-theme"] .setting-row__text strong').innerText(), '深色模式');
   assert.equal(await page.locator('.setting-row[data-action="toggle-theme"]').getAttribute('aria-checked'), 'false');
   await page.locator('.setting-row[data-action="toggle-reduce"]').click();
   await page.waitForTimeout(220);
@@ -854,6 +858,18 @@ try {
   assert.equal(demoState.books.length, 3);
   assert.equal(demoState.images.length, 10);
   assert.equal(await demoPage.locator('.home-intro').count(), 1);
+  const fonts = await demoPage.evaluate(async () => {
+    await document.fonts.ready;
+    const family = selector => getComputedStyle(document.querySelector(selector)).fontFamily;
+    return {
+      title: family('.home-intro h1'),
+      meta: family('.book-card__meta'),
+      loaded: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
+    };
+  });
+  assert.match(fonts.title, /^"ZCOOL XiaoWei"/);
+  assert.match(fonts.meta, /^"Space Grotesk"/);
+  assert.ok(fonts.loaded.includes('ZCOOL XiaoWei') && fonts.loaded.includes('Space Grotesk'), '旧版标题与数字字体均从本地加载');
   assert.equal(await demoPage.locator('.featured__tap').count(), 0);
   assert.equal(await demoPage.locator('.book-card').count(), 3, '所有攻略册都直接出现在目录中');
   assert.equal(await demoPage.locator('.new-book-tile').count(), 0);
@@ -943,9 +959,9 @@ try {
       slidePaddingBottom: parseFloat(getComputedStyle(document.querySelector('.post-slide')).paddingBottom),
     };
   });
-  assert.equal(photoPalette.screen, 'rgb(233, 223, 208)', '图片画布应为浅暖燕麦底');
+  assert.equal(photoPalette.screen, 'rgb(242, 242, 242)', '图片画布应为浅灰底');
   assert.equal(photoPalette.media, photoPalette.screen);
-  assert.equal(photoPalette.panel, 'rgb(251, 246, 238)', '圆角编辑面板应为更亮的浅奶白纸面，与圆角外画布拉开明度');
+  assert.equal(photoPalette.panel, 'rgb(255, 255, 255)', '圆角编辑面板应为更亮的白色面板，与圆角外画布拉开明度');
   assert.notEqual(photoPalette.panel, photoPalette.media, '圆角内外不能同色，否则无法凸显圆角形状');
   assert.ok(photoPalette.panelShadow !== 'none', '圆角面板应有轻柔上沿投影与高光');
   assert.ok(photoPalette.slidePaddingBottom >= 36, '图片底部应留足阴影缓冲区，不能把重阴影堆积到面板圆角处');
@@ -953,10 +969,10 @@ try {
   assert.equal(photoPalette.panelRadius, '28px');
   assert.equal(photoPalette.imageRadius, '10px', '攻略图圆角应收小到 10px');
   assert.notEqual(photoPalette.imageShadow, 'none', '攻略图片应带阴影');
-  assert.equal(photoPalette.titleInk, 'rgb(48, 38, 31)');
-  assert.equal(photoPalette.topButtonColor, 'rgb(48, 38, 31)');
-  assert.equal(photoPalette.primaryButton, 'rgb(59, 46, 36)');
-  assert.equal(photoPalette.primaryInk, 'rgb(255, 249, 239)');
+  assert.equal(photoPalette.titleInk, 'rgb(34, 34, 34)');
+  assert.equal(photoPalette.topButtonColor, 'rgb(34, 34, 34)');
+  assert.equal(photoPalette.primaryButton, 'rgb(224, 11, 65)');
+  assert.equal(photoPalette.primaryInk, 'rgb(255, 255, 255)');
   const bookChrome = await demoPage.evaluate(() => {
     const box = (sel) => {
       const r = document.querySelector(sel).getBoundingClientRect();
@@ -1013,12 +1029,12 @@ try {
       flightLayer: Boolean(document.querySelector('dialog .viewer-flight')),
     };
   });
-  assert.equal(viewerPalette.surface, 'rgb(233, 223, 208)', '看图器与攻略册图片画布共享同一浅暖燕麦底');
+  assert.equal(viewerPalette.surface, 'rgb(242, 242, 242)', '看图器与攻略册图片画布共享同一浅灰底');
   assert.equal(viewerPalette.stage, viewerPalette.surface);
   assert.equal(viewerPalette.radius, '10px', '全屏图片圆角同步收小到 10px');
   assert.notEqual(viewerPalette.shadow, 'none', '全屏图片放大后仍保留阴影层次');
-  assert.equal(viewerPalette.titleColor, 'rgb(48, 38, 31)', '浅底上标题改用深墨色');
-  assert.equal(viewerPalette.editBackground, 'rgb(59, 46, 36)');
+  assert.equal(viewerPalette.titleColor, 'rgb(34, 34, 34)', '浅底上标题改用深墨色');
+  assert.equal(viewerPalette.editBackground, 'rgb(224, 11, 65)');
   assert.equal(viewerPalette.flightLayer, false, '看图打开过程不存在拉伸图片的飞行 img');
   await auditPage(demoPage, 'viewer-demo');
   await shot(demoPage, '26-viewer-demo');

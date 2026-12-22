@@ -52,9 +52,16 @@ async function withTransaction(storeNames, mode, work) {
   const db = await openDatabase();
   const tx = db.transaction(storeNames, mode);
   const done = transactionDone(tx);
-  const result = await work(tx);
-  await done;
-  return result;
+  try {
+    const result = await work(tx);
+    await done;
+    return result;
+  } catch (error) {
+    // An exception in JS does not automatically roll back queued IDB writes.
+    try { tx.abort(); } catch { /* already aborted or complete */ }
+    await done.catch(() => {});
+    throw error;
+  }
 }
 
 export async function getAllBooks() {
@@ -83,26 +90,26 @@ export async function putBookPatch(id, patch) {
   });
 }
 
-export async function saveImages(images, originals) {
-  return withTransaction(['images', 'originals'], 'readwrite', (tx) => {
-    const imageStore = tx.objectStore('images');
-    const originalStore = tx.objectStore('originals');
-    images.forEach((image) => imageStore.put(image));
-    originals.forEach(({ id, blob }) => originalStore.put(blob, id));
-  });
-}
-
-export async function putOriginal(id, blob) {
-  return withTransaction(['originals'], 'readwrite', (tx) => {
-    tx.objectStore('originals').put(blob, id);
-  });
-}
-
-export async function deleteOriginals(ids) {
-  if (!ids.length) return;
-  return withTransaction(['originals'], 'readwrite', (tx) => {
-    const store = tx.objectStore('originals');
-    ids.forEach((id) => store.delete(id));
+// Commit original bytes, thumbnails and covers together. Imports call this once
+// per file so memory usage doesn't grow with the total size of the selection.
+export async function addImages(images, originals, { newBooks = [], covers = new Map() } = {}) {
+  return withTransaction(STORES, 'readwrite', async (tx) => {
+    const books = tx.objectStore('books');
+    newBooks.forEach((book) => books.add(book));
+    images.forEach((image) => tx.objectStore('images').add(image));
+    originals.forEach(({ id, blob }) => tx.objectStore('originals').add(blob, id));
+    const updated = new Map();
+    for (const bookId of new Set(images.map((image) => image.bookId))) {
+      const book = await requestResult(books.get(bookId));
+      if (!book) throw new Error('攻略册不存在');
+      if (covers.has(bookId)) {
+        book.coverId = covers.get(bookId);
+        book.updatedAt = Date.now();
+        books.put(book);
+      }
+      updated.set(bookId, book);
+    }
+    return updated;
   });
 }
 
@@ -116,21 +123,37 @@ export async function patchImages(patches) {
   });
 }
 
-export async function getImagesWithOriginals(ids) {
-  if (!ids.length) return { images: [], originals: [] };
-  return withTransaction(['images', 'originals'], 'readonly', async (tx) => {
-    const imageStore = tx.objectStore('images');
-    const originalStore = tx.objectStore('originals');
-    const entries = await Promise.all(ids.map(async (id) => {
-      const [image, blob] = await Promise.all([
-        requestResult(imageStore.get(id)),
-        requestResult(originalStore.get(id)),
-      ]);
+export async function removeImages(ids) {
+  return withTransaction(STORES, 'readwrite', async (tx) => {
+    const books = tx.objectStore('books');
+    const images = tx.objectStore('images');
+    const originals = tx.objectStore('originals');
+    const entries = await Promise.all([...new Set(ids)].map(async (id) => {
+      const [image, blob] = await Promise.all([requestResult(images.get(id)), requestResult(originals.get(id))]);
       return { image, blob };
     }));
+    const removed = entries.filter(({ image }) => image);
+    for (const { image } of removed) {
+      images.delete(image.id);
+      originals.delete(image.id);
+    }
+    const booksBefore = new Map();
+    const updated = new Map();
+    for (const bookId of new Set(removed.map(({ image }) => image.bookId))) {
+      const book = await requestResult(books.get(bookId));
+      if (!book) throw new Error('攻略册不存在');
+      booksBefore.set(bookId, book);
+      const remaining = await requestResult(images.index('bookId').getAll(bookId));
+      const cover = remaining.find((item) => item.id === book.coverId)
+        || remaining.sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)[0];
+      const next = { ...book, coverId: cover?.id || null, updatedAt: Date.now() };
+      books.put(next);
+      updated.set(bookId, next);
+    }
     return {
-      images: entries.filter((entry) => entry.image).map((entry) => entry.image),
-      originals: entries.filter((entry) => entry.blob).map((entry) => ({ id: entry.image.id, blob: entry.blob })),
+      images: removed.map(({ image }) => image),
+      originals: removed.filter(({ blob }) => blob).map(({ image, blob }) => ({ id: image.id, blob })),
+      booksBefore, updated,
     };
   });
 }
@@ -139,32 +162,40 @@ export async function getOriginal(id) {
   return withTransaction(['originals'], 'readonly', (tx) => requestResult(tx.objectStore('originals').get(id)));
 }
 
-export async function deleteImageRecords(ids) {
-  if (!ids.length) return;
-  return withTransaction(['images', 'originals'], 'readwrite', (tx) => {
-    const imageStore = tx.objectStore('images');
-    const originalStore = tx.objectStore('originals');
-    ids.forEach((id) => {
-      imageStore.delete(id);
-      originalStore.delete(id);
-    });
-  });
-}
-
-export async function putImageRecord(image, blob) {
-  return saveImages([image], [{ id: image.id, blob }]);
-}
-
-export async function deleteImagesByBook(bookId) {
-  return withTransaction(['images', 'originals'], 'readwrite', async (tx) => {
-    const imageStore = tx.objectStore('images');
-    const originalStore = tx.objectStore('originals');
-    const images = await requestResult(imageStore.index('bookId').getAll(bookId));
-    images.forEach((image) => {
-      imageStore.delete(image.id);
-      originalStore.delete(image.id);
-    });
-    return images;
+// A demo book may also contain user imports. Keep those records and their
+// originals, and free the sample book ID for future demo installations.
+export async function removeDemoBooks(replacements) {
+  return withTransaction(STORES, 'readwrite', async (tx) => {
+    const books = tx.objectStore('books');
+    const images = tx.objectStore('images');
+    const originals = tx.objectStore('originals');
+    const savedBooks = [];
+    const savedImages = [];
+    for (const [bookId, newId] of replacements) {
+      const book = await requestResult(books.get(bookId));
+      if (!book?.isDemo) throw new Error('示例攻略册已变更');
+      const entries = await requestResult(images.index('bookId').getAll(bookId));
+      const personal = entries.filter((image) => !image.isDemo);
+      for (const image of entries) {
+        if (image.isDemo) {
+          images.delete(image.id);
+          originals.delete(image.id);
+        } else {
+          const next = { ...image, bookId: newId };
+          images.put(next);
+          savedImages.push(next);
+        }
+      }
+      if (personal.length) {
+        const cover = personal.find((image) => image.id === book.coverId)
+          || personal.sort((a, b) => a.order - b.order)[0];
+        const next = { ...book, id: newId, isDemo: false, coverId: cover.id };
+        books.add(next);
+        savedBooks.push(next);
+      }
+      books.delete(bookId);
+    }
+    return { savedBooks, savedImages };
   });
 }
 

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 奶油纸：启动背景 / 浅色系统栏 -->
-    <color name="cream">#F5F0E6</color>
-    <!-- 墨绿：图标底色 / API 26 浅色主题的导航栏 -->
+    <!-- 白色：启动背景 / 浅色系统栏 -->
+    <color name="cream">#FFFFFF</color>
+    <!-- 墨绿：API 26 浅色主题的导航栏 -->
     <color name="ink">#18231C</color>
-    <!-- 深色主题系统栏：近黑墨绿 -->
-    <color name="bar_dark">#0F1612</color>
+    <!-- 深色主题系统栏：炭黑色 -->
+    <color name="bar_dark">#161616</color>
     <!-- 青柠色：书签丝带 -->
     <color name="lime">#C9E76B</color>
-    <!-- 自适应图标背景：显式透明，插画外部不再铺白底或旧墨绿底 -->
-    <color name="ic_launcher_background">#00000000</color>
+    <!-- 自适应图标背景：系统裁切整面亮黄底，前景仅包含相片和书签 -->
+    <color name="ic_launcher_background">#FFE891</color>
 </resources>

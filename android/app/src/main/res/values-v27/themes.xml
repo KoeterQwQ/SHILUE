@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- API 27+ 支持导航栏深色图标：浅色主题下使用奶油底 + 深色图标。 -->
+    <!-- API 27+ 支持导航栏深色图标：浅色主题下使用白底 + 深色图标。 -->
     <style name="Theme.Shilue" parent="@style/Theme.Shilue.Base">
         <item name="android:navigationBarColor">@color/cream</item>
         <item name="android:windowLightNavigationBar">true</item>

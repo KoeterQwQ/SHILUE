@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应启动图标：透明背景 + 已烘焙安全留白的自绘攻略册前景位图。 -->
+<!-- 系统蒙版裁切不透明亮黄底，图册独立留白。 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />

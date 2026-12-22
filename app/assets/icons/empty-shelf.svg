@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 320 256" fill="none">
+  <circle cx="160" cy="116" r="107" fill="#ffe891" opacity=".56"/>
+  <circle cx="160" cy="116" r="126" fill="none" stroke="#998360" stroke-opacity=".48" stroke-dasharray="3 9"/>
+  <path d="M18 194c24-35 52-51 88-50" fill="none" stroke="#182b21" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
+  <g transform="rotate(-9 104 132)">
+    <rect x="36" y="48" width="134" height="166" rx="17" fill="#fffdf6" stroke="#c9c2b5"/>
+    <rect x="47" y="59" width="112" height="106" rx="10" fill="#F4D06F"/>
+    <circle cx="75" cy="88" r="13" fill="#ff705f"/>
+    <path d="M47 142 79 108l24 21 22-30 34 43v23H47Z" fill="#1B2B21"/>
+    <rect x="47" y="177" width="76" height="8" rx="4" fill="#182b21" opacity=".72"/>
+    <rect x="47" y="192" width="48" height="5" rx="2.5" fill="#182b21" opacity=".25"/>
+  </g>
+  <g transform="rotate(7 204 122)">
+    <rect x="138" y="33" width="146" height="181" rx="19" fill="#17251D"/>
+    <rect x="149" y="44" width="124" height="111" rx="11" fill="#263C30"/>
+    <path d="M162 134c17-39 29-61 49-71 16 23 22 46 18 71" fill="none" stroke="#FFE891" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1 9"/>
+    <circle cx="162" cy="134" r="5" fill="#FFE891"/><circle cx="212" cy="64" r="5" fill="#ff705f"/><circle cx="230" cy="134" r="5" fill="#FFE891"/>
+    <path d="m171 118 18-30 12 20 19-36 20 46" fill="none" stroke="#F6F0E3" stroke-opacity=".48" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="149" y="168" width="86" height="10" rx="5" fill="#F6F0E3"/>
+    <rect x="149" y="186" width="56" height="7" rx="3.5" fill="#FFE891" opacity=".82"/>
+    <circle cx="256" cy="186" r="13" fill="#FFE891"/>
+    <path d="m250 186 4 4 8-9" fill="none" stroke="#17251D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(9 252 45)">
+    <path d="M232 27a5 5 0 0 1 5-5h29a5 5 0 0 1 5 5v53l-20-12-19 12Z" fill="#ff385c"/>
+    <path d="m251.5 33 3.7 9.2 9.8.7-7.5 6.3 2.4 9.5-8.4-5.1-8.4 5.1 2.4-9.5-7.5-6.3 9.8-.7Z" fill="#fffdf6"/>
+  </g>
+  <path d="m38 34 2.6 7.4L48 44l-7.4 2.6L38 54l-2.6-7.4L28 44l7.4-2.6L38 34Z" fill="#182b21"/>
+  <path d="m279 171 2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2 2.2-6.3Z" fill="#ff385c"/>
+</svg>

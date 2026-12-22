@@ -8,7 +8,6 @@ import {
   formatBytes,
   relativeTime,
   formatDateTime,
-  homeDateLine,
   defaultImageName,
   extractHttpUrl,
   isProbablyImage,
@@ -16,7 +15,7 @@ import {
   prefersReducedMotion,
 } from './util.js';
 
-const APP_VERSION = '1.7.3';
+const APP_VERSION = '1.9.1';
 const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
 const BOOK_COLORS = [
   { hex: '#D2F26B', name: '青柠' },
@@ -29,11 +28,12 @@ const BOOK_COLORS = [
 const DOCK_ITEMS = [
   { view: 'home', label: '书架', icon: 'book' },
   { view: 'images', label: '图片', icon: 'images' },
-  { view: 'settings', label: '我的', icon: 'sliders' },
+  { view: 'settings', label: '我的', icon: 'person' },
 ];
 
 const root = document.documentElement;
-const screen = document.getElementById('screen');
+const pager = document.getElementById('pager');
+let screen = document.getElementById('screen');
 const dock = document.getElementById('dock');
 const batchRoot = document.getElementById('batch-bar-root');
 const dialogRoot = document.getElementById('dialog-root');
@@ -44,6 +44,8 @@ const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 const state = {
   loaded: false,
+  listShelf: readBoolean('shilue:listShelf'),
+  compactPhotos: readBoolean('shilue:compactPhotos'),
   books: [],
   images: [],
   view: 'home',
@@ -74,6 +76,7 @@ const thumbUrls = new Map();
 const GALLERY_PAGE_SIZE = 24;
 const galleryUrls = new Map();
 const galleryPreloads = new Map();
+let galleryWindow = null;
 const postUrls = new Map();
 const layers = [];
 let cardPress = null;
@@ -138,7 +141,7 @@ function syncNativeOverlayBars() {
     else if (top.kind === 'viewer') mode = 'paper';
     else mode = 'dim';
   } else if (state.view === 'book') {
-    // 攻略册与看图器使用固定的浅暖纸画布（墨夜主题下也不变），
+    // 攻略册与看图器使用固定的浅灰画布（深色模式下也不变），
     // 所以两条系统栏都强制使用深色图标。
     mode = 'paper';
   }
@@ -185,7 +188,7 @@ function applyTheme(theme) {
   const next = theme === 'dark' ? 'dark' : 'light';
   state.theme = next;
   root.dataset.theme = next;
-  themeMeta.setAttribute('content', next === 'dark' ? '#0F1612' : '#F4EFE4');
+  themeMeta.setAttribute('content', next === 'dark' ? '#161616' : '#FFFFFF');
   writePreference('shilue:theme', next);
   syncNativeChrome();
   syncNativeOverlayBars();
@@ -197,15 +200,13 @@ function syncThemeControls() {
   document.querySelectorAll('[data-action="toggle-theme"]').forEach((control) => {
     if (control.classList.contains('setting-row')) {
       const iconBox = control.querySelector('.setting-row__icon');
-      const subtitle = control.querySelector('.setting-row__text small');
       const toggle = control.querySelector('.switch');
       if (iconBox) iconBox.innerHTML = icon(dark ? 'moon' : 'sun');
-      if (subtitle) subtitle.textContent = dark ? '墨夜' : '奶油纸';
       if (toggle) toggle.classList.toggle('is-on', dark);
       control.setAttribute('aria-checked', String(dark));
     } else {
       control.innerHTML = icon(dark ? 'sun' : 'moon');
-      control.setAttribute('aria-label', dark ? '切换到奶油纸主题' : '切换到墨夜主题');
+      control.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
     }
   });
 }
@@ -342,12 +343,15 @@ function releaseGalleryImage(id) {
 }
 
 function releaseGalleryWindow() {
+  galleryWindow = null;
   [...new Set([...galleryUrls.keys(), ...galleryPreloads.keys()])].forEach(releaseGalleryImage);
 }
 
 function prepareGalleryWindow(info) {
+  galleryWindow = info;
+  const pages = state.view === 'images' ? info.activePages : [info.page];
   const keepIds = new Set();
-  info.activePages.forEach((page) => {
+  pages.forEach((page) => {
     const start = page * info.pageSize;
     info.results.slice(start, start + info.pageSize).forEach((image) => keepIds.add(image.id));
   });
@@ -355,7 +359,7 @@ function prepareGalleryWindow(info) {
     if (!keepIds.has(id)) releaseGalleryImage(id);
   });
   const currentIds = new Set(info.items.map((image) => image.id));
-  info.activePages.forEach((page) => {
+  pages.forEach((page) => {
     const start = page * info.pageSize;
     info.results.slice(start, start + info.pageSize).forEach((image) => {
       const url = galleryUrlFor(image);
@@ -428,103 +432,84 @@ function hasDemoBooks() {
 }
 
 function brandMark(extraClass = '') {
-  return `<span class="brand-mark ${extraClass}" aria-hidden="true"><svg viewBox="0 0 40 40"><path class="brand-mark__bg" d="M0 13C0 5.82 5.82 0 13 0h14c7.18 0 13 5.82 13 13v14c0 7.18-5.82 13-13 13H13C5.82 40 0 34.18 0 27V13Z"/><path class="brand-mark__ribbon" d="M14 9.5h12a1.5 1.5 0 0 1 1.5 1.5v20L20 25.8 12.5 31V11A1.5 1.5 0 0 1 14 9.5Z"/><path class="brand-mark__star" d="m20 14 1.25 2.75L24 18l-2.75 1.25L20 22l-1.25-2.75L16 18l2.75-1.25L20 14Z"/></svg></span>`;
+  return `<img class="brand-mark ${extraClass}" src="./assets/icons/icon-192.png" width="48" height="48" alt="">`;
 }
 
 function brandHTML() {
   return `<button type="button" class="brand" data-action="go-home" aria-label="拾略 · 返回书架">
-    ${brandMark()}
-    <span class="brand__type"><span class="brand__name">拾略</span><span class="brand__en">SHILUE</span></span>
+    ${brandMark()}<span class="brand__name">拾略</span>
   </button>`;
 }
 
 function themeIconButton() {
   const dark = state.theme === 'dark';
-  return `<button type="button" class="icon-btn" data-action="toggle-theme" aria-label="${dark ? '切换到奶油纸主题' : '切换到墨夜主题'}">${icon(dark ? 'sun' : 'moon')}</button>`;
+  return `<button type="button" class="icon-btn" data-action="toggle-theme" aria-label="${dark ? '切换到浅色模式' : '切换到深色模式'}">${icon(dark ? 'sun' : 'moon')}</button>`;
 }
 
 function addBookButton() {
   return `<button type="button" class="icon-btn icon-btn--add" data-action="new-book" aria-label="新建攻略册">${icon('plus')}</button>`;
 }
 
-function emptyArtHero() {
-  return `<svg class="hero-art" viewBox="0 0 320 230" role="img" aria-label="两张叠放的攻略图卡片，其中一张盖着“已收好”的小标签">
-    <circle cx="160" cy="116" r="107" fill="var(--lime)" opacity=".56"/>
-    <circle cx="160" cy="116" r="126" fill="none" stroke="var(--ink)" stroke-opacity=".13" stroke-dasharray="3 9"/>
-    <path d="M18 194c24-35 52-51 88-50" fill="none" stroke="var(--ink)" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
-    <g transform="rotate(-9 104 132)">
-      <rect x="36" y="48" width="134" height="166" rx="17" fill="var(--surface)" stroke="var(--line-strong)"/>
-      <rect x="47" y="59" width="112" height="106" rx="10" fill="#F4D06F"/>
-      <circle cx="75" cy="88" r="13" fill="#FF8A65"/>
-      <path d="M47 142 79 108l24 21 22-30 34 43v23H47Z" fill="#1B2B21"/>
-      <rect x="47" y="177" width="76" height="8" rx="4" fill="var(--ink)" opacity=".72"/>
-      <rect x="47" y="192" width="48" height="5" rx="2.5" fill="var(--ink)" opacity=".25"/>
-    </g>
-    <g transform="rotate(7 204 122)">
-      <rect x="138" y="33" width="146" height="181" rx="19" fill="#17251D"/>
-      <rect x="149" y="44" width="124" height="111" rx="11" fill="#263C30"/>
-      <path d="M162 134c17-39 29-61 49-71 16 23 22 46 18 71" fill="none" stroke="#D7F76B" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1 9"/>
-      <circle cx="162" cy="134" r="5" fill="#D7F76B"/><circle cx="212" cy="64" r="5" fill="#FF8A65"/><circle cx="230" cy="134" r="5" fill="#D7F76B"/>
-      <path d="m171 118 18-30 12 20 19-36 20 46" fill="none" stroke="#F6F0E3" stroke-opacity=".48" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="149" y="168" width="86" height="10" rx="5" fill="#F6F0E3"/>
-      <rect x="149" y="186" width="56" height="7" rx="3.5" fill="#D7F76B" opacity=".82"/>
-      <circle cx="256" cy="186" r="13" fill="#D7F76B"/>
-      <path d="m250 186 4 4 8-9" fill="none" stroke="#17251D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    <g transform="rotate(3 256 65)">
-      <rect x="208" y="39" width="98" height="51" rx="16" fill="var(--surface)" stroke="var(--line)"/>
-      <circle cx="233" cy="64" r="13" fill="var(--lime)"/>
-      <path d="m227 64 4 4 8-9" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="252" y="67" class="art-text" font-size="12" font-weight="700" fill="var(--ink)">已收好</text>
-    </g>
-    <path d="m38 34 2.6 7.4L48 44l-7.4 2.6L38 54l-2.6-7.4L28 44l7.4-2.6L38 34Z" fill="var(--ink)"/>
-    <path d="m279 171 2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2 2.2-6.3Z" fill="var(--coral)"/>
-  </svg>`;
+function layoutButton(shelf) {
+  const alternate = shelf ? state.listShelf : state.compactPhotos;
+  const choices = shelf ? [['grid', '网格'], ['list', '列表']] : [['grid', '标准'], ['dense', '紧凑']];
+  return `<div class="layout-group" role="group" aria-label="${shelf ? '书架' : '图片'}布局">
+    ${choices.map(([name, label], index) =>
+      `<button type="button" class="layout-button" data-action="toggle-layout" data-alternate="${Boolean(index)}"
+        aria-label="${label}视图" aria-pressed="${alternate === Boolean(index)}">${icon(name)}</button>`
+    ).join('')}
+  </div>`;
 }
 
-function generatedCoverHTML(book, extraClass = '') {
-  const rawTitle = String(book.title || '拾').trim();
-  const initial = Array.from(rawTitle)[0] || '拾';
-  const order = Math.max(0, sortedBooks().findIndex((item) => item.id === book.id)) + 1;
-  return `<span class="gencover ${extraClass}" ${safeColorStyle(book.color)} aria-hidden="true">
-    <span class="gencover__orb"></span>
-    <span class="gencover__ring"></span>
-    <span class="gencover__initial">${esc(initial)}</span>
-    <span class="gencover__foot"><span>拾略 · 攻略册</span><span>NO.${String(order).padStart(2, '0')}</span></span>
+function toggleLayout(button) {
+  const shelf = state.view === 'home';
+  const key = shelf ? 'listShelf' : 'compactPhotos';
+  const alternate = button.dataset.alternate === 'true';
+  if (state[key] === alternate) return;
+  state[key] = alternate;
+  writePreference('shilue:' + key, String(alternate));
+  screen.querySelector(shelf ? '.book-grid' : '#all-grid')
+    .classList.toggle(shelf ? 'is-list' : 'is-compact', alternate);
+  for (const choice of button.parentElement.children) {
+    choice.setAttribute('aria-pressed', String(choice === button));
+  }
+  haptic();
+}
+
+function generatedCoverHTML(book, number) {
+  const [initial = '拾'] = String(book.title || '').trim();
+  return `<span class="gencover" ${safeColorStyle(book.color)} aria-hidden="true">
+    <svg class="gencover__art" viewBox="0 0 240 240" focusable="false">
+      <use href="#cover-orbit"></use>
+      <text class="gencover__initial" x="152" y="153" text-anchor="middle" dominant-baseline="central">${esc(initial)}</text>
+    </svg>
+    ${number ? `<span class="gencover__number">No. ${postNumber(number)}</span>` : ''}
+    <span class="gencover__ribbon"></span>
   </span>`;
 }
 
 function emptyHomeHTML() {
-  return `<header class="topbar home-top">
-      ${brandHTML()}
-      <div class="topbar__actions">${addBookButton()}${themeIconButton()}</div>
-    </header>
-    <main id="main" class="empty-home">
-      <div class="empty-home__art">${emptyArtHero()}</div>
-      <p class="eyebrow empty-home__eyebrow"><span class="live-dot"></span>${homeDateLine()} · 今日书架</p>
-      <h1 class="empty-title">好攻略，<br><span class="marker">不再走散。</span></h1>
-      <p class="empty-lead">点右上角的加号，建一本攻略册。<br>攻略截图收进这里，相册删了也还在。</p>
-      <ul class="trust-row" aria-label="产品特点">
-        <li>${icon('shield')}<span>仅存本机</span></li>
-        <li>${icon('images')}<span>相册删了也在</span></li>
-        <li>${icon('search')}<span>按名字搜到</span></li>
-      </ul>
+  return `<header class="topbar home-top">${brandHTML()}${themeIconButton()}</header>
+    <main class="empty-home">
+      <div class="hero-art" aria-hidden="true"><img src="./assets/icons/empty-shelf.svg" alt=""></div>
+      <h1 class="empty-title">好攻略，<br><span>不再走散。</span></h1>
+      <p class="empty-lead">把游戏攻略、旅行路线和食谱分册收藏</p>
+      <button type="button" class="btn btn--primary" data-action="new-book">${icon('plus')}新建攻略册</button>
     </main>`;
 }
 
-function bookCardHTML(book, index) {
-  const cover = resolveCover(book);
-  const images = bookImages(book.id);
-  return `<button type="button" class="book-card rise" style="--i:${Math.min(index, 8)}" data-action="open-book" data-book-id="${esc(book.id)}" aria-label="打开攻略册「${esc(book.title)}」">
+function bookCardHTML(book, index, images = []) {
+  images.sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+  const cover = images.find((image) => image.id === book.coverId) || images[0];
+  return `<button type="button" class="book-card rise" style="--i:${Math.min(index + 2, 8)}" data-action="open-book" data-book-id="${esc(book.id)}" aria-label="打开攻略册「${esc(book.title)}」">
     <span class="book-cover" ${safeColorStyle(book.color)}>
-      ${cover ? `<img class="book-cover__img" src="${thumbUrl(cover)}" alt="" loading="lazy" decoding="async" draggable="false">` : generatedCoverHTML(book)}
+      ${cover ? `<img class="book-cover__img" src="${thumbUrl(cover)}" alt="" loading="lazy" decoding="async" draggable="false">` : generatedCoverHTML(book, index + 1)}
       ${book.isDemo ? '<span class="book-flag">示例</span>' : ''}
-      <span class="book-cover__count">${images.length ? `${images.length} 张` : '新册'}</span>
       <span class="book-card__check" aria-hidden="true">${icon('check')}</span>
     </span>
     <span class="book-card__copy">
       <span class="book-card__title">${esc(book.title)}</span>
-      <span class="book-card__meta"><span class="dot" style="background:${safeColor(book.color)}"></span>${images.length ? `${images.length} 张攻略图 · ${relativeTime(book.updatedAt)}` : `${relativeTime(book.createdAt)}新建 · 等待第一张图`}</span>
+      <span class="book-card__meta"><span class="dot" style="background:${safeColor(book.color)}"></span>${images.length ? `${images.length} 张 · ${relativeTime(book.updatedAt)}` : '暂无图片'}</span>
     </span>
   </button>`;
 }
@@ -532,55 +517,51 @@ function bookCardHTML(book, index) {
 function renderHome() {
   const books = sortedBooks();
   if (!books.length) return emptyHomeHTML();
+  const byBook = new Map();
+  for (const image of state.images) {
+    if (!byBook.has(image.bookId)) byBook.set(image.bookId, []);
+    byBook.get(image.bookId).push(image);
+  }
   return `<header class="topbar home-top">
       ${brandHTML()}
       <div class="topbar__actions">
-        ${addBookButton()}
         <button type="button" class="icon-btn" data-action="open-search" aria-label="搜索攻略">${icon('search')}</button>
-        ${themeIconButton()}
+        ${addBookButton()}
       </div>
     </header>
-    <main id="main" class="home-main">
-      <section class="home-intro rise" style="--i:0" aria-label="今日书架">
-        <p class="eyebrow"><span class="live-dot"></span>${homeDateLine()} · 今日书架</p>
-        <div class="home-intro__row">
-          <h1>你的攻略，<br><span class="marker">都好好收着。</span></h1>
-          <div class="shelf-bubble" aria-label="共收好 ${state.images.length} 张攻略图"><strong>${state.images.length}</strong><span>张已收好</span></div>
-        </div>
-      </section>
-      <section class="shelf-section" aria-labelledby="shelf-heading">
-        <div class="section-head rise" style="--i:1">
-          <div><h2 id="shelf-heading">攻略册</h2></div>
-          <span class="section-count">共 ${books.length} 本</span>
-        </div>
-        <div class="book-grid">
-          ${books.map((book, index) => bookCardHTML(book, index + 2)).join('')}
-        </div>
-      </section>
-      <p class="home-foot">${icon('shield')}<span>仅存本机 · 相册删了也在 · 长按攻略册可多选</span></p>
+    <main class="home-main">
+      <div class="home-intro">
+        <h1>攻略册 <span>${books.length}</span></h1>
+        ${layoutButton(true)}
+      </div>
+      <div class="book-grid ${state.listShelf ? 'is-list' : ''}">
+        ${books.map((book, index) => bookCardHTML(book, index, byBook.get(book.id))).join('')}
+      </div>
     </main>`;
 }
 
 function emptyAllHTML() {
   return `<div class="empty-all">
     <span class="empty-all__icon">${icon('images')}</span>
-    <h2>还没有攻略图</h2>
-    <p>先新建攻略册，从相册收几张进来。</p>
+    <h2>还没有图片</h2>
+    <p>在攻略册中添加图片后，就能在这里查看。</p>
     <button type="button" class="btn btn--soft" data-action="go-home">${icon('book')}<span>回书架</span></button>
   </div>`;
 }
 
 function imageFilters() {
-  const withImages = sortedBooks().filter((book) => state.images.some((image) => image.bookId === book.id));
+  const counts = new Map();
+  for (const { bookId } of state.images) counts.set(bookId, (counts.get(bookId) || 0) + 1);
+  const withImages = sortedBooks().filter((book) => counts.has(book.id));
   return [
     { id: 'all', title: '全部', count: state.images.length },
-    ...withImages.map((book) => ({ id: book.id, title: book.title, count: state.images.filter((image) => image.bookId === book.id).length })),
+    ...withImages.map((book) => ({ id: book.id, title: book.title, count: counts.get(book.id) })),
   ];
 }
 
 function ensureAllFilter() {
   if (state.allFilter === 'all') return;
-  const exists = imageFilters().some((filter) => filter.id === state.allFilter);
+  const exists = state.images.some((image) => image.bookId === state.allFilter);
   if (!exists) state.allFilter = 'all';
 }
 
@@ -607,19 +588,18 @@ function shotCardHTML(image, { context = 'book', index = 0, isCover = false } = 
   const selected = postSelection ? state.selected.has(image.id) : allSelection ? state.batchSelected.has(image.id) : false;
   const selectable = postSelection || allSelection;
   const ratio = clamp((Number(image.width) || 3) / (Number(image.height) || 4), 0.74, 1.36);
-  const galleryMode = context === 'all' && state.view === 'images';
+  const galleryMode = context === 'all';
   const url = galleryMode ? galleryUrlFor(image) : thumbUrl(image);
   const isNew = state.justAdded.has(image.id);
   return `<article class="shot-card ${selected ? 'is-selected' : ''} ${isNew ? 'is-new' : ''}" data-shot-id="${esc(image.id)}" style="--ratio:${ratio.toFixed(3)};--i:${Math.min(index, 8)}">
     <button type="button" class="shot-card__main" data-action="open-shot" data-id="${esc(image.id)}" data-context="${context}" aria-label="${selectable ? (selected ? '取消选择' : '选择') : '查看'}攻略图「${esc(image.name)}」">
       <span class="shot-card__media">
-        <img src="${url}" alt="" loading="${galleryMode ? 'eager' : 'lazy'}" decoding="async" draggable="false">
-        ${(context === 'all' || context === 'search') && book ? `<span class="shot-card__book"><span class="dot" style="background:${safeColor(book.color)}"></span><span>${esc(book.title)}</span></span>` : ''}
+        <img src="${url}" alt="" loading="${galleryMode && state.view === 'images' ? 'eager' : 'lazy'}" decoding="async" draggable="false">
         ${isCover ? `<span class="shot-card__pin">${icon('bookmark-fill')} 封面</span>` : ''}
       </span>
       <span class="shot-card__copy">
         <span class="shot-card__name">${esc(image.name)}</span>
-        ${context === 'all' ? `<span class="shot-card__meta">${relativeTime(image.createdAt)}</span>` : ''}
+        ${context === 'all' && book && state.allFilter === 'all' ? `<span class="shot-card__meta"><span class="dot" style="background:${safeColor(book.color)}"></span>${esc(book.title)}</span>` : ''}
       </span>
     </button>
     ${(context === 'book' || context === 'all') ? `<button type="button" class="shot-card__check" data-action="toggle-shot-select" data-id="${esc(image.id)}" aria-label="选择攻略图「${esc(image.name)}」" aria-pressed="${selected}" ${selectable ? 'tabindex="0"' : 'tabindex="-1" aria-hidden="true"'}>${icon('check')}</button>` : ''}
@@ -657,7 +637,6 @@ function galleryPagerHTML(info) {
     <button type="button" class="btn btn--soft gallery-pager__btn" data-action="gallery-page" data-page="${page - 1}" ${page === 0 || busy ? 'disabled' : ''}>${icon('chevron-left')}<span>上一页</span></button>
     <span class="gallery-pager__status" aria-live="polite"><strong>${page + 1}</strong><span>/ ${info.pageCount} 页</span></span>
     <button type="button" class="btn btn--soft gallery-pager__btn" data-action="gallery-page" data-page="${page + 1}" ${page === info.pageCount - 1 || busy ? 'disabled' : ''}><span>下一页</span>${icon('chevron-right')}</button>
-    <p class="gallery-pager__note">${icon('shield')}<span>已载入 ${info.activePages.length} / ${info.pageCount} 页 · 仅当前页及相邻页 · 其余已释放</span></p>
   </nav>`;
 }
 
@@ -665,37 +644,36 @@ function renderImages() {
   if (!state.images.length) {
     releaseGalleryWindow();
     return `<header class="page-head">
-        <div><h1 class="page-title">所有攻略图</h1></div>
+        <h1 class="page-title">图片</h1>
         ${themeIconButton()}
       </header>
-      <main id="main" class="images-main">${emptyAllHTML()}</main>`;
+      <main class="images-main">${emptyAllHTML()}</main>`;
   }
-  ensureAllFilter();
   const filters = imageFilters();
-  const activeIndex = Math.max(0, filters.findIndex((filter) => filter.id === state.allFilter));
   const results = filteredAllImages();
+  const activeIndex = Math.max(0, filters.findIndex((filter) => filter.id === state.allFilter));
   const pageInfo = galleryPageInfo(results);
   prepareGalleryWindow(pageInfo);
   const query = state.allQuery.trim();
   const chips = filters.map((filter, index) => `<button type="button" class="filter-chip ${index === activeIndex ? 'is-active' : ''} ${index < activeIndex ? 'is-before' : ''} ${index > activeIndex ? 'is-after' : ''}" data-action="filter-game" data-book-id="${esc(filter.id)}" aria-pressed="${index === activeIndex}">
-      <span class="filter-chip__label">${esc(filter.title)}</span><span class="filter-chip__count">${filter.count}</span>
+      <span class="filter-chip__label">${esc(filter.title)}</span>${index ? `<span class="filter-chip__count">${filter.count}</span>` : ''}
     </button>`).join('');
   return `<header class="page-head">
-      <div><h1 class="page-title">所有攻略图</h1></div>
+      <h1 class="page-title">图片</h1>
       ${themeIconButton()}
     </header>
-    <main id="main" class="images-main">
+    <main class="images-main">
       <div class="search-box">
         ${icon('search')}
-        <input id="all-search" type="search" inputmode="search" enterkeyhint="search" placeholder="搜图片名、备注或游戏…" autocomplete="off" value="${esc(state.allQuery)}" aria-label="搜索所有攻略图">
+        <input id="all-search" type="search" inputmode="search" enterkeyhint="search" placeholder="搜索图片、备注或攻略册" autocomplete="off" value="${esc(state.allQuery)}" aria-label="搜索全部图片">
         <button type="button" class="search-clear" data-action="clear-all-search" id="all-search-clear" aria-label="清空搜索" ${state.allQuery ? '' : 'hidden'}>${icon('x')}</button>
       </div>
       <div class="filter-row" role="group" aria-label="按攻略册筛选">${chips}</div>
       <div class="results-meta">
-        <span id="all-result-count" aria-live="polite">${query ? `找到 ${results.length} 张攻略图` : `共 ${results.length} 张攻略图`}</span>
-        <span class="results-sort">${icon('sparkles')} 按收藏时间 · 长按多选</span>
+        <span id="all-result-count" aria-live="polite">${query ? `找到 ${results.length} 张` : `共 ${results.length} 张`}</span>
+        ${layoutButton(false)}
       </div>
-      <div id="all-grid" class="masonry" aria-label="攻略图列表">${allGridHTML(pageInfo)}</div>
+      <div id="all-grid" class="masonry ${state.compactPhotos ? 'is-compact' : ''}" aria-label="攻略图列表">${allGridHTML(pageInfo)}</div>
       <div id="gallery-pager-root">${galleryPagerHTML(pageInfo)}</div>
     </main>`;
 }
@@ -712,7 +690,7 @@ function updateAllResults() {
   const clear = document.getElementById('all-search-clear');
   if (grid) grid.innerHTML = allGridHTML(pageInfo);
   if (pagerRoot) pagerRoot.innerHTML = galleryPagerHTML(pageInfo);
-  if (count) count.textContent = query ? `找到 ${results.length} 张攻略图` : `共 ${results.length} 张攻略图`;
+  if (count) count.textContent = query ? `找到 ${results.length} 张` : `共 ${results.length} 张`;
   if (clear) clear.hidden = !state.allQuery;
 }
 
@@ -727,8 +705,8 @@ function setGalleryPage(page) {
   haptic();
   const anchor = document.querySelector('.results-meta');
   if (anchor) {
-    const top = Math.max(0, anchor.getBoundingClientRect().top + window.scrollY - 10);
-    window.scrollTo({ top, behavior: effectiveReduceMotion() ? 'auto' : 'smooth' });
+    const top = Math.max(0, anchor.getBoundingClientRect().top + screen.parentElement.scrollTop - 10);
+    screen.parentElement.scrollTo({ top, behavior: effectiveReduceMotion() ? 'auto' : 'smooth' });
   }
 }
 
@@ -772,6 +750,7 @@ function syncBatchUI() {
       if (!validIds.has(id)) state.batchSelected.delete(id);
     });
   }
+  pager.classList.toggle('is-locked', Boolean(active));
   screen.classList.toggle('is-books-selecting', active === 'books');
   screen.classList.toggle('is-images-selecting', active === 'images');
   dock.hidden = state.view === 'book' || Boolean(active);
@@ -932,7 +911,7 @@ async function deleteSelectedImagesBatch() {
 function settingRow({ action, iconName, title, subtitle, trailing = '', attrs = '', danger = false, disabled = false }) {
   return `<button type="button" class="setting-row ${danger ? 'setting-row--danger' : ''}" data-action="${action}" ${attrs} ${disabled ? 'disabled' : ''}>
     <span class="setting-row__icon">${icon(iconName)}</span>
-    <span class="setting-row__text"><strong>${title}</strong><small>${subtitle}</small></span>
+    <span class="setting-row__text"><strong>${title}</strong>${subtitle ? `<small>${subtitle}</small>` : ''}</span>
     ${trailing}
   </button>`;
 }
@@ -940,43 +919,33 @@ function settingRow({ action, iconName, title, subtitle, trailing = '', attrs = 
 function renderSettings() {
   const books = state.books.length;
   const images = state.images.length;
-  const lastUpdated = state.books.length ? Math.max(...state.books.map((book) => book.updatedAt)) : 0;
   const reduceOn = effectiveReduceMotion();
   const dark = state.theme === 'dark';
   const demo = hasDemoBooks();
-  return `<header class="page-head">
-      <div><h1 class="page-title">我的拾略</h1></div>
-      ${brandMark('brand-mark--header')}
-    </header>
-    <main id="main" class="settings-main">
+  return `<header class="page-head"><h1 class="page-title">我的</h1></header>
+    <main class="settings-main">
       <section class="vault-card rise" style="--i:0" aria-label="收藏概览">
-        <div class="vault-card__top"><span class="vault-card__brand">${brandMark('brand-mark--vault')}<span>本机攻略册</span></span><span class="vault-card__local"><span class="live-dot live-dot--lime"></span>仅存本机</span></div>
-        <h2>${books || images ? `<span>${books}</span> 本攻略册，<br><span>${images}</span> 张图都收好了。` : '还没有攻略册，<br>从第一张图开始。'}</h2>
-        <div class="vault-card__stats">
-          <div><strong>${formatBytes(totalOriginalBytes())}</strong><span>原图占用</span></div>
-          <div><strong>${lastUpdated ? relativeTime(lastUpdated).replace('整理', '') : '—'}</strong><span>最近整理</span></div>
-          <div><strong>${images}</strong><span>张原图副本</span></div>
-        </div>
-        <div class="vault-card__orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img src="./assets/icons/album.svg" width="96" height="96" alt="">
+        <div><strong>${books}</strong><span>攻略册</span></div>
+        <div><strong>${images}</strong><span>图片</span></div>
+        <div><strong>${formatBytes(totalOriginalBytes())}</strong><span>原图占用</span></div>
       </section>
 
       <section class="settings-group rise" style="--i:1" aria-labelledby="settings-look">
-        <h2 class="group-title" id="settings-look">外观与手感</h2>
+        <h2 class="group-title" id="settings-look">显示</h2>
         <div class="setting-card">
           ${settingRow({
             action: 'toggle-theme',
             iconName: dark ? 'moon' : 'sun',
-            title: '主题外观',
-            subtitle: dark ? '墨夜' : '奶油纸',
+            title: '深色模式',
             attrs: 'role="switch" aria-checked="' + String(dark) + '"',
             trailing: `<span class="switch ${dark ? 'is-on' : ''}" aria-hidden="true"><span class="switch__thumb"></span></span>`,
           })}
-          <div class="setting-divider"></div>
           ${settingRow({
             action: 'toggle-reduce',
             iconName: 'sparkles',
             title: '减少动态效果',
-            subtitle: state.osReduce ? '跟随系统' : '收起位移动效',
+            subtitle: state.osReduce ? '跟随系统' : '',
             attrs: 'role="switch" aria-checked="' + String(reduceOn) + '"',
             trailing: `<span class="switch ${reduceOn ? 'is-on' : ''}" aria-hidden="true"><span class="switch__thumb"></span></span>`,
             disabled: state.osReduce,
@@ -985,22 +954,17 @@ function renderSettings() {
       </section>
 
       <section class="settings-group rise" style="--i:2" aria-labelledby="settings-data">
-        <h2 class="group-title" id="settings-data">数据与维护</h2>
+        <h2 class="group-title" id="settings-data">数据管理</h2>
         <div class="setting-card">
           ${demo
-            ? settingRow({ action: 'remove-demo', iconName: 'sparkles', title: '移除示例攻略册', subtitle: '只移除示例内容', trailing: icon('arrow-right', 'setting-row__arrow') })
-            : settingRow({ action: 'seed-demo', iconName: 'sparkles', title: '载入示例攻略册', subtitle: '3 本示例攻略册 · 10 张图', trailing: icon('arrow-right', 'setting-row__arrow') })}
-          <div class="setting-divider"></div>
-          ${settingRow({ action: 'ask-clear-all', iconName: 'trash', title: '清空全部数据', subtitle: '删除所有攻略册和图片', trailing: icon('arrow-right', 'setting-row__arrow'), danger: true })}
+            ? settingRow({ action: 'remove-demo', iconName: 'images', title: '移除示例攻略册', trailing: icon('chevron-right', 'setting-row__arrow') })
+            : settingRow({ action: 'seed-demo', iconName: 'images', title: '载入示例攻略册', trailing: icon('chevron-right', 'setting-row__arrow') })}
+          ${settingRow({ action: 'ask-clear-all', iconName: 'trash', title: '清空全部数据', trailing: icon('chevron-right', 'setting-row__arrow'), danger: true })}
         </div>
-        <p class="data-note">${icon('info')}<span>图片只保存在这台设备，相册删除不影响；卸载应用会清空收藏。</span></p>
+        <p class="data-note">${icon('info')}<span>卸载应用或清除数据会删除所有收藏。</span></p>
       </section>
 
-      <footer class="settings-foot">
-        ${brandMark('brand-mark--footer')}
-        <p class="settings-foot__name">拾略 <span>SHILUE</span></p>
-        <p>本地攻略图册 <span>v${APP_VERSION}</span></p>
-      </footer>
+      <footer class="settings-foot">拾略 v${APP_VERSION}</footer>
     </main>`;
 }
 
@@ -1016,16 +980,12 @@ function postTopTitleHTML(book) {
 function postCaptionHTML(book, images, index) {
   if (!images.length) {
     return `<div class="post-caption">
-      <div class="post-meta">
-        <span class="post-kicker"><span class="live-dot"></span>攻略册</span>
-        <span class="post-kicker post-kicker--muted">${book.isDemo ? '示例' : '等待第一张图'}</span>
-      </div>
       <div class="post-copy">
         <h1 class="post-title">${esc(book.title)}</h1>
-        <p class="post-note is-empty">还没有图片，先收一张攻略图。</p>
+        <p class="post-note is-empty">从相册选择图片，可一次添加多张。</p>
       </div>
       <div class="post-bottom">
-        <button type="button" class="btn btn--primary post-add" data-action="pick-files" data-book-id="${esc(book.id)}">${icon('plus')}<span>添加攻略图</span></button>
+        <button type="button" class="btn btn--primary post-add" data-action="pick-files" data-book-id="${esc(book.id)}">${icon('plus')}<span>添加图片</span></button>
       </div>
     </div>`;
   }
@@ -1071,8 +1031,7 @@ function postCaptionHTML(book, images, index) {
       <p class="post-note ${image.note ? '' : 'is-empty'}">${image.note ? esc(image.note) : '暂无备注'}</p>
     </div>
     <div class="post-bottom">
-      <button type="button" class="btn btn--primary post-add" data-action="pick-files" data-book-id="${esc(book.id)}">${icon('plus')}<span>添加攻略图</span></button>
-      <span class="post-total">共 ${count} 张</span>
+      <button type="button" class="btn btn--primary post-add" data-action="pick-files" data-book-id="${esc(book.id)}">${icon('plus')}<span>添加图片</span></button>
     </div>
   </div>`;
 }
@@ -1091,8 +1050,12 @@ function renderBook() {
         <span class="post-slide__check" aria-hidden="true">${icon('check')}</span>
       </button>`;
     }).join('')
-    : `<div class="post-slide post-slide--empty">${generatedCoverHTML(book, 'gencover--post')}</div>`;
-  return `<div class="post-screen ${state.selectMode ? 'is-select-mode' : ''}" id="post-screen">
+    : `<div class="post-slide post-slide--empty">
+        <div class="empty-volume">
+          ${generatedCoverHTML(book, sortedBooks().findIndex(item => item.id === book.id) + 1)}
+        </div>
+      </div>`;
+  return `<div class="post-screen ${images.length ? '' : 'post-screen--empty'} ${state.selectMode ? 'is-select-mode' : ''}" id="post-screen" ${safeColorStyle(book.color)}>
     <header class="post-top">
       <button type="button" class="post-top__btn" data-action="back-book" aria-label="返回书架">${icon('arrow-left')}</button>
       <span class="post-top__title">${postTopTitleHTML(book)}</span>
@@ -1165,7 +1128,7 @@ function handlePostScroll(media) {
 function dockHTML() {
   return `<div class="dock__inner">${DOCK_ITEMS.map((item) => {
     const active = state.view === item.view;
-    return `<button type="button" class="dock__item ${active ? 'is-active' : ''}" data-action="nav" data-view="${item.view}" ${active ? 'aria-current="page"' : ''}>${icon(item.icon)}<span>${item.label}</span></button>`;
+    return `<button type="button" class="dock__item ${active ? 'is-active' : ''}" data-action="nav" data-view="${item.view}" ${active ? 'aria-current="page"' : ''}><span class="dock__symbol">${icon(item.icon)}</span><span>${item.label}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -1195,11 +1158,81 @@ function updateDocumentTitle() {
     const book = bookById(state.bookId);
     document.title = book ? `${book.title} · 拾略` : '拾略';
   } else if (state.view === 'images') {
-    document.title = '所有攻略图 · 拾略';
+    document.title = '全部图片 · 拾略';
   } else if (state.view === 'settings') {
     document.title = '我的拾略';
   } else {
     document.title = '拾略';
+  }
+}
+
+// Keep all three tabs mounted while browsing. Only data changes rebuild their
+// contents. Switching tabs preserves vertical positions, filters and input.
+const mainViews = { home: renderHome, images: renderImages, settings: renderSettings };
+
+function activatePane(view, behavior = 'auto') {
+  const index = DOCK_ITEMS.findIndex((item) => item.view === view);
+  for (const [i, pane] of Array.from(pager.children).entries()) {
+    const active = i === index;
+    pane.toggleAttribute('inert', !active);
+    pane.setAttribute('aria-hidden', String(!active));
+    const content = pane.firstElementChild;
+    if (active) {
+      screen = content;
+      screen.id = 'screen';
+      screen.querySelector('main').id = 'main';
+    } else {
+      content.removeAttribute('id');
+      content.querySelector('main').removeAttribute('id');
+      content.classList.remove('is-entering');
+    }
+  }
+  const left = index * pager.clientWidth;
+  if (Math.abs(pager.scrollLeft - left) > 1) pager.scrollTo({ left, behavior });
+}
+
+function switchTab(view, historyMode, smooth = false) {
+  clearCardPress();
+  cancelPageMotion();
+  state.view = view;
+  state.justAdded.clear();
+  activatePane(view, smooth && !effectiveReduceMotion() ? 'smooth' : 'auto');
+  if (view === 'images') {
+    screen.querySelectorAll('#all-grid img[loading="lazy"]').forEach((image) => { image.loading = 'eager'; });
+  }
+  if (galleryWindow) prepareGalleryWindow(galleryWindow);
+  for (const button of dock.querySelectorAll('[data-view]')) {
+    const active = button.dataset.view === view;
+    button.classList.toggle('is-active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (historyMode === 'push') history.pushState({ shilue: true, view, bookId: null }, '', routeHash());
+  else if (historyMode === 'replace') history.replaceState({ shilue: true, view, bookId: null }, '', routeHash());
+  updateDocumentTitle();
+  syncNativeOverlayBars();
+}
+
+function bindPager() {
+  const settle = () => {
+    if (!pager.classList.contains('main-pager') || !pager.clientWidth) return;
+    const position = pager.scrollLeft / pager.clientWidth;
+    const index = Math.round(position);
+    const item = DOCK_ITEMS[index];
+    if (!item || Math.abs(position - index) > 0.01) return;
+    if (state.batchMode || layers.length) {
+      activatePane(state.view);
+    } else if (item.view !== state.view) {
+      switchTab(item.view, 'push');
+    }
+  };
+  if ('onscrollend' in pager) pager.addEventListener('scrollend', settle);
+  else {
+    let timer;
+    pager.addEventListener('scroll', () => {
+      clearTimeout(timer);
+      timer = setTimeout(settle, 100);
+    }, { passive: true });
   }
 }
 
@@ -1210,17 +1243,32 @@ function render({ animate = false } = {}) {
     state.bookId = null;
     state.postIndex = 0;
   }
-  if (state.view !== 'images') releaseGalleryWindow();
-  if (state.view !== 'book') releasePostWindow();
-  let html = '';
-  if (state.view === 'book') html = renderBook();
-  else if (state.view === 'images') html = renderImages();
-  else if (state.view === 'settings') html = renderSettings();
-  else html = renderHome();
   const isPost = state.view === 'book';
   root.classList.toggle('is-post-open', isPost);
-  screen.className = `screen screen--${state.view} ${isPost && state.selectMode ? 'is-select-mode' : ''} ${animate ? 'is-entering' : ''}`.trim();
-  screen.innerHTML = html;
+  if (isPost) {
+    releaseGalleryWindow();
+    pager.className = '';
+    screen = document.createElement('div');
+    screen.id = 'screen';
+    screen.tabIndex = -1;
+    screen.className = `screen screen--book${state.selectMode ? ' is-select-mode' : ''}${animate ? ' is-entering' : ''}`;
+    screen.innerHTML = renderBook();
+    pager.replaceChildren(screen);
+  } else {
+    releasePostWindow();
+    if (!pager.classList.contains('main-pager')) {
+      pager.className = 'main-pager';
+      pager.innerHTML = DOCK_ITEMS.map(({ view }) =>
+        `<div class="main-pane"><div class="screen screen--${view}" tabindex="-1"></div></div>`
+      ).join('');
+    }
+    DOCK_ITEMS.forEach(({ view }, i) => {
+      const content = pager.children[i].firstElementChild;
+      content.classList.toggle('is-entering', animate && view === state.view);
+      content.innerHTML = mainViews[view]();
+    });
+    activatePane(state.view);
+  }
   dock.innerHTML = isPost ? '' : dockHTML();
   dock.hidden = isPost;
   syncBatchUI();
@@ -1256,7 +1304,7 @@ function beginScreenLeave({ duration = 240, scale = 0.986, shiftY = -6 } = {}) {
   const app = document.getElementById('app');
   if (!app) return;
   const token = ++pageMotion.token;
-  const scrollOffset = state.view === 'book' ? 0 : window.scrollY;
+  const scrollOffset = state.view === 'book' ? 0 : screen.parentElement.scrollTop;
   const wrap = document.createElement('div');
   wrap.className = 'screen-leaving';
   wrap.setAttribute('aria-hidden', 'true');
@@ -1316,8 +1364,12 @@ function navigate(view, { bookId = null, postIndex = null, historyMode = 'push' 
       syncPostView();
       positionPostMedia('auto');
     } else {
-      window.scrollTo({ top: 0, behavior: effectiveReduceMotion() ? 'auto' : 'smooth' });
+      screen.parentElement.scrollTo({ top: 0, behavior: effectiveReduceMotion() ? 'auto' : 'smooth' });
     }
+    return;
+  }
+  if (mainViews[view] && mainViews[state.view] && !state.batchMode) {
+    switchTab(view, historyMode, true);
     return;
   }
   cancelPageMotion();
@@ -1345,7 +1397,7 @@ function navigate(view, { bookId = null, postIndex = null, historyMode = 'push' 
     history.replaceState({ shilue: true, view: state.view, bookId: state.bookId }, '', routeHash());
   }
   render({ animate: true });
-  window.scrollTo(0, 0);
+  screen.parentElement.scrollTop = 0;
   if (view === 'book') playBookOpenMotion();
 }
 
@@ -1357,6 +1409,10 @@ function handleLocationChange() {
   }
   const route = parseRoute();
   const previousView = state.view;
+  if (mainViews[route.view] && mainViews[previousView] && !state.batchMode) {
+    switchTab(route.view, 'none');
+    return;
+  }
   cancelPageMotion();
   if (previousView !== route.view) beginScreenLeave({ duration: 240, scale: 0.986, shiftY: -6 });
   state.view = route.view;
@@ -1368,7 +1424,7 @@ function handleLocationChange() {
   state.batchMode = null;
   state.batchSelected.clear();
   render({ animate: previousView !== route.view });
-  window.scrollTo(0, 0);
+  screen.parentElement.scrollTop = 0;
   if (route.view === 'book') playBookOpenMotion();
 }
 
@@ -1428,6 +1484,7 @@ function hideToast(immediate = false) {
   toastState.action = null;
   window.clearTimeout(toastState.timer);
   const finish = () => {
+    if (toastState.visible) return;
     try {
       if (popoverIsOpen(toastEl) && typeof toastEl.hidePopover === 'function') toastEl.hidePopover();
     } catch (error) {
@@ -1890,8 +1947,8 @@ function openBookForm({ mode = 'new', bookId = null } = {}) {
       </div>
       <form class="form" id="book-form" novalidate>
         <label class="field" for="book-title-input">
-          <span class="field__label">游戏名</span>
-          <input class="input" id="book-title-input" name="title" type="text" maxlength="30" placeholder="例如：星露谷物语" value="${esc(book ? book.title : '')}" autocomplete="off" enterkeyhint="done" aria-describedby="book-title-error" required autofocus>
+          <span class="field__label">攻略册名称</span>
+          <input class="input" id="book-title-input" name="title" type="text" maxlength="30" placeholder="例如，云南旅行" value="${esc(book ? book.title : '')}" autocomplete="off" enterkeyhint="done" aria-describedby="book-title-error" required autofocus>
           <span class="field__error" id="book-title-error" role="alert"></span>
         </label>
         <fieldset class="field field--colors">
@@ -1938,7 +1995,7 @@ function openBookForm({ mode = 'new', bookId = null } = {}) {
         if (submit.disabled) return;
         const nextTitle = input.value.replace(/\s+/g, ' ').trim();
         if (!nextTitle) {
-          error.textContent = '请填写游戏名';
+          error.textContent = '请填写攻略册名称';
           input.setAttribute('aria-invalid', 'true');
           input.focus({ preventScroll: true });
           return;
@@ -1976,8 +2033,8 @@ function openBookForm({ mode = 'new', bookId = null } = {}) {
             render({ animate: false });
             showToast('已保存');
           }
-        } catch (error) {
-          console.error(error);
+        } catch (failure) {
+          console.error(failure);
           submit.disabled = false;
           label.textContent = previousLabel;
           error.textContent = '保存失败，请重试';
@@ -2070,79 +2127,40 @@ async function deleteBooks(ids) {
   result.images.forEach((image) => revokeThumb(image.id));
   state.books = state.books.filter((book) => !idSet.has(book.id));
   state.images = state.images.filter((image) => !idSet.has(image.bookId));
-  state.images.forEach((image) => {
-    if (!state.books.some((book) => book.id === image.bookId)) revokeThumb(image.id);
-  });
   return result;
 }
 
 async function removeImageBatch(ids) {
-  const idSet = new Set(ids);
-  const targets = state.images.filter((image) => idSet.has(image.id));
-  if (!targets.length) return null;
-  const { images: storedImages, originals } = await db.getImagesWithOriginals(targets.map((image) => image.id));
-  if (!storedImages.length) return null;
-  const affectedBookIds = [...new Set(storedImages.map((image) => image.bookId))];
-  const booksBefore = new Map();
-  affectedBookIds.forEach((bookId) => {
-    const book = bookById(bookId);
-    if (book) booksBefore.set(bookId, { ...book });
-  });
-  await db.deleteImageRecords(storedImages.map((image) => image.id));
-  const now = Date.now();
-  for (const bookId of affectedBookIds) {
-    const book = bookById(bookId);
-    if (!book) continue;
-    const remaining = state.images
-      .filter((image) => image.bookId === bookId && !idSet.has(image.id))
-      .sort((a, b) => (a.order - b.order) || (a.createdAt - b.createdAt));
-    const patch = { updatedAt: now };
-    if (remaining.length) {
-      patch.coverId = remaining.some((image) => image.id === book.coverId) ? book.coverId : remaining[0].id;
-    } else {
-      patch.coverId = null;
-    }
-    const updated = await db.putBookPatch(bookId, patch);
-    state.books = state.books.map((item) => (item.id === updated.id ? updated : item));
-  }
-  state.images = state.images.filter((image) => !idSet.has(image.id));
-  idSet.forEach((id) => {
+  const snapshot = await db.removeImages(ids);
+  if (!snapshot.images.length) return null;
+  const removed = new Set(snapshot.images.map((image) => image.id));
+  state.books = state.books.map((book) => snapshot.updated.get(book.id) || book);
+  state.images = state.images.filter((image) => !removed.has(image.id));
+  removed.forEach((id) => {
     revokeThumb(id);
     state.selected.delete(id);
     state.batchSelected.delete(id);
   });
-  return {
-    images: storedImages,
-    originals,
-    booksBefore,
-    removedIds: [...idSet],
-  };
+  return snapshot;
 }
 
 async function undoImageRemoval(snapshot) {
-  if (!snapshot || !snapshot.images) return false;
   const candidates = snapshot.images.filter((image) => !imageById(image.id) && bookById(image.bookId));
   if (!candidates.length) return false;
   const candidateIds = new Set(candidates.map((image) => image.id));
   const originals = snapshot.originals.filter((original) => candidateIds.has(original.id));
-  await db.saveImages(candidates, originals);
-  state.images.push(...candidates);
-  const affectedBookIds = [...new Set(candidates.map((image) => image.bookId))];
-  for (const bookId of affectedBookIds) {
-    const book = bookById(bookId);
-    if (!book) continue;
-    const before = snapshot.booksBefore.get(bookId);
-    let coverId = book.coverId;
-    if (before && before.coverId && candidates.some((image) => image.id === before.coverId)) {
-      coverId = before.coverId;
+  const covers = new Map();
+  for (const image of candidates) {
+    const book = bookById(image.bookId);
+    const before = snapshot.booksBefore.get(book.id);
+    if (!covers.has(book.id)) covers.set(book.id, book.coverId || image.id);
+    if (before?.coverId === image.id && book.coverId === snapshot.updated.get(book.id).coverId) {
+      covers.set(book.id, image.id);
     }
-    if (!coverId || !imageById(coverId) || imageById(coverId).bookId !== bookId) {
-      const first = bookImages(bookId)[0];
-      coverId = first ? first.id : null;
-    }
-    const updated = await db.putBookPatch(bookId, { coverId, updatedAt: Date.now() });
-    state.books = state.books.map((item) => (item.id === updated.id ? updated : item));
   }
+  const updated = await db.addImages(candidates, originals, { covers });
+  state.books = state.books.map((book) => updated.get(book.id) || book);
+  state.images.push(...candidates);
   return true;
 }
 
@@ -2312,7 +2330,7 @@ async function makeThumbnail(decoded, maxSide = 720) {
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('无法创建缩略图画布');
-  context.fillStyle = '#F4EFE4';
+  context.fillStyle = '#FFFFFF';
   context.fillRect(0, 0, width, height);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
@@ -2330,18 +2348,16 @@ async function makeThumbnail(decoded, maxSide = 720) {
   return thumbnail;
 }
 
-function uniqueImageName(bookId, baseName, extraTaken = new Set()) {
-  const taken = new Set(bookImages(bookId).map((image) => image.name));
-  extraTaken.forEach((name) => taken.add(name));
+function uniqueImageName(baseName, taken) {
   if (!taken.has(baseName)) {
-    extraTaken.add(baseName);
+    taken.add(baseName);
     return baseName;
   }
   for (let number = 2; number < 1000; number += 1) {
     const suffix = ` ${number}`;
     const candidate = `${baseName.slice(0, 60 - suffix.length)}${suffix}`;
     if (!taken.has(candidate)) {
-      extraTaken.add(candidate);
+      taken.add(candidate);
       return candidate;
     }
   }
@@ -2410,8 +2426,7 @@ async function seedDemoBooks() {
     newImages.push(...bookImagesNew);
   }
   if (!newBooks.length) return 0;
-  await db.saveImages(newImages, newOriginals);
-  for (const book of newBooks) await db.putBook(book);
+  await db.addImages(newImages, newOriginals, { newBooks });
   state.books.push(...newBooks);
   state.images.push(...newImages);
   return newBooks.length;
@@ -2431,7 +2446,7 @@ async function seedDemoFromUI() {
       render({ animate: false });
     } else {
       render({ animate: true });
-      window.scrollTo(0, 0);
+      screen.parentElement.scrollTop = 0;
     }
     showToast(`已载入 ${added} 本示例攻略册`);
   } catch (error) {
@@ -2444,20 +2459,18 @@ async function seedDemoFromUI() {
 
 function askRemoveDemo() {
   const demoIds = state.books.filter((book) => book.isDemo).map((book) => book.id);
-  const demoImages = state.images.filter((image) => demoIds.includes(image.bookId)).length;
+  const replacements = new Map(demoIds.map((id) => [id, uid('book')]));
+  const demoImages = state.images.filter((image) => replacements.has(image.bookId) && image.isDemo);
   openConfirm({
     title: '移除示例？',
-    body: `只移除 ${demoIds.length} 本示例攻略册和 ${demoImages} 张示例图片，不影响你添加的内容。`,
+    body: `将移除 ${demoImages.length} 张示例图片。你导入的图片会留在原册中，该册将转为普通攻略册。`,
     confirmLabel: '移除',
     onConfirm: async () => {
-      await deleteBooks(demoIds);
-      if (state.view === 'book' && demoIds.includes(state.bookId)) {
-        navigate('home');
-      } else if (state.view === 'settings') {
-        render({ animate: false });
-      } else {
-        render({ animate: false });
-      }
+      const { savedBooks, savedImages } = await db.removeDemoBooks(replacements);
+      demoImages.forEach((image) => revokeThumb(image.id));
+      state.books = state.books.filter((book) => !replacements.has(book.id)).concat(savedBooks);
+      state.images = state.images.filter((image) => !replacements.has(image.bookId)).concat(savedImages);
+      render({ animate: false });
       showToast('已移除示例');
     },
   });
@@ -2485,7 +2498,7 @@ function askClearAll() {
       state.bookId = null;
       history.replaceState({ shilue: true, view: 'home', bookId: null }, '', '#/home');
       render({ animate: true });
-      window.scrollTo(0, 0);
+      screen.parentElement.scrollTop = 0;
       showToast('已清空');
     },
   });
@@ -2532,14 +2545,14 @@ async function startImport(files, bookId) {
   const validCoverBefore = hadImages && firstBefore.some((image) => image.id === book.coverId);
   state.importing = true;
   let progressLayer = null;
-  const storedOriginalIds = [];
-  let originalsCommitted = false;
+  const nextOrder = firstBefore.length ? firstBefore[firstBefore.length - 1].order + 1 : 1;
+  let storageError = false;
   try {
     progressLayer = openImportProgress(candidates.length);
     progressLayer.beforeClose = () => !state.importing;
     await nextFrame();
     const accepted = [];
-    const extraTaken = new Set();
+    const takenNames = new Set(firstBefore.map((image) => image.name));
     const baseTime = Date.now();
     for (let index = 0; index < candidates.length; index += 1) {
       const file = candidates[index];
@@ -2559,7 +2572,7 @@ async function startImport(files, bookId) {
         decoded = await decodeImageBlob(originalBlob);
         const thumb = await makeThumbnail(decoded, 720);
         const baseName = defaultImageName(file.name || '', firstBefore.length + accepted.length + 1);
-        const name = uniqueImageName(bookId, baseName, extraTaken);
+        const name = uniqueImageName(baseName, takenNames);
         const timestamp = baseTime + accepted.length;
         const meta = {
           id: uid('img'),
@@ -2572,12 +2585,22 @@ async function startImport(files, bookId) {
           size: file.size,
           createdAt: timestamp,
           updatedAt: timestamp,
-          order: firstBefore.length + accepted.length + 1,
+          order: nextOrder + accepted.length,
           isDemo: false,
           thumb,
         };
-        await db.putOriginal(meta.id, originalBlob);
-        storedOriginalIds.push(meta.id);
+        const coverId = validCoverBefore ? book.coverId : firstBefore[0]?.id || accepted[0]?.id || meta.id;
+        try {
+          const updated = await db.addImages([meta], [{ id: meta.id, blob: originalBlob }], {
+            covers: new Map([[bookId, coverId]]),
+          });
+          state.books = state.books.map((item) => updated.get(item.id) || item);
+          state.images.push(meta);
+        } catch (error) {
+          storageError = true;
+          skipped += candidates.length - index;
+          break;
+        }
         accepted.push(meta);
       } catch (error) {
         skipped += 1;
@@ -2590,26 +2613,16 @@ async function startImport(files, bookId) {
       state.importing = false;
       await closeLayer(progressLayer);
       progressLayer = null;
-      showToast('图片读取失败');
+      showToast(storageError ? '保存失败，请检查本机剩余空间' : '图片读取失败');
       return;
     }
-    await db.saveImages(accepted, []);
-    originalsCommitted = true;
-    state.images.push(...accepted);
-    let nextCover;
-    if (hadImages) nextCover = validCoverBefore ? book.coverId : firstBefore[0].id;
-    else nextCover = accepted[0].id;
-    const updatedBook = await db.putBookPatch(bookId, { coverId: nextCover, updatedAt: Date.now() });
-    state.books = state.books.map((item) => (item.id === updatedBook.id ? updatedBook : item));
     state.importing = false;
     await closeLayer(progressLayer);
     progressLayer = null;
     openImportNaming(accepted, skipped);
+    if (storageError) showToast('部分图片未保存，请检查本机剩余空间');
   } catch (error) {
     console.error(error);
-    if (!originalsCommitted && storedOriginalIds.length) {
-      try { await db.deleteOriginals(storedOriginalIds); } catch (cleanupError) { /* noop */ }
-    }
     state.importing = false;
     if (progressLayer) {
       try { await closeLayer(progressLayer); } catch (closeError) { /* noop */ }
@@ -2621,7 +2634,6 @@ async function startImport(files, bookId) {
 function openImportNaming(metas, skippedCount) {
   if (!metas.length) return;
   const ids = new Set(metas.map((meta) => meta.id));
-  let closedBySave = false;
   const layer = openLayer({
     kind: 'sheet',
     ariaLabel: '命名图片',
@@ -2680,11 +2692,10 @@ function openImportNaming(metas, skippedCount) {
           await db.patchImages(patches);
           const byId = new Map(patches.map((patch) => [patch.id, patch]));
           state.images = state.images.map((image) => (byId.has(image.id) ? { ...image, ...byId.get(image.id) } : image));
-          closedBySave = true;
           haptic();
           await closeLayer(layer);
-        } catch (error) {
-          console.error(error);
+        } catch (failure) {
+          console.error(failure);
           submit.disabled = false;
           const hint = dialog.querySelector('#import-form-hint');
           if (hint) hint.textContent = '保存失败，请重试';
@@ -2719,9 +2730,8 @@ function searchSuggestionsHTML() {
   return `<div class="search-empty">
     <span class="search-empty__mark">${icon('search')}</span>
     <h2>想翻哪一页？</h2>
-    <p class="search-empty__lead">搜游戏名、图片名或备注。</p>
     ${books.length ? `<div class="search-suggest"><span class="search-suggest__label">攻略册</span><div class="search-chips">${books.map((book) => `<button type="button" class="search-chip" data-search-suggestion="${esc(book.title)}"><span class="dot" style="background:${safeColor(book.color)}"></span>${esc(book.title)}</button>`).join('')}</div></div>` : ''}
-    ${state.images.length ? `<button type="button" class="btn btn--soft btn--block" data-search-suggestion="">${icon('images')} 直接看全部 ${state.images.length} 张攻略图</button>` : ''}
+    ${state.images.length ? `<button type="button" class="btn btn--soft btn--block" data-search-suggestion="">${icon('images')} 查看全部 ${state.images.length} 张攻略图</button>` : ''}
   </div>`;
 }
 
@@ -2764,7 +2774,7 @@ function openSearch() {
         <button type="button" class="icon-btn" data-layer-close aria-label="关闭搜索">${icon('arrow-left')}</button>
         <label class="search-input" for="search-input">
           ${icon('search')}
-          <input id="search-input" type="search" inputmode="search" enterkeyhint="search" placeholder="游戏名、图片名或备注…" autocomplete="off" spellcheck="false" aria-label="搜索攻略">
+          <input id="search-input" type="search" inputmode="search" enterkeyhint="search" placeholder="攻略册名称、图片名或备注…" autocomplete="off" spellcheck="false" aria-label="搜索攻略">
           <button type="button" class="search-clear" id="search-clear" aria-label="清空搜索关键词" hidden>${icon('x')}</button>
         </label>
       </header>
@@ -3065,7 +3075,7 @@ function viewerSurfaceHTML(image, book, index, total) {
         <h2 class="viewer__title" id="viewer-title"><span id="viewer-title-text">${esc(image.name)}</span></h2>
         <p class="viewer__sub"><span id="viewer-counter">${index + 1} / ${total}</span><span class="viewer__dot">·</span><span id="viewer-book">${esc(book.title)}</span></p>
       </div>
-      <button type="button" class="viewer-btn" data-viewer="edit" aria-label="编辑图片名称和备注">${icon('edit')}</button>
+      <span class="viewer__spacer" aria-hidden="true"></span>
     </header>
     <div class="viewer__stage" id="viewer-stage" role="group" aria-label="图片查看区，可双指缩放，双击放大或还原，左右滑动切换，下滑关闭；轻点隐藏或显示界面，按 H 键也可切换">
       <div class="viewer__zoom" id="viewer-zoom"><img class="viewer__img" id="viewer-img" src="${thumbUrl(image)}" alt="${esc(image.name)}" draggable="false"></div>
@@ -3075,7 +3085,7 @@ function viewerSurfaceHTML(image, book, index, total) {
     </div>
     <footer class="viewer__controls">
       <button type="button" class="viewer-nav" data-viewer="prev" id="viewer-prev" aria-label="上一张" ${index === 0 ? 'disabled' : ''}>${icon('chevron-left')}</button>
-      <button type="button" class="viewer-edit-pill" data-viewer="edit">${icon('edit')}<span>编辑名称与备注</span></button>
+      <button type="button" class="viewer-edit-pill" data-viewer="edit">${icon('edit')}<span>编辑</span></button>
       <button type="button" class="viewer-nav" data-viewer="next" id="viewer-next" aria-label="下一张" ${index === total - 1 ? 'disabled' : ''}>${icon('chevron-right')}</button>
     </footer>
   </section>`;
@@ -3417,7 +3427,10 @@ async function animateViewerOpen(viewer) {
     } catch (error) { /* noop */ }
   }
   viewer.opening = false;
-  showViewerHint(viewer);
+  if (!readBoolean('shilue:viewerHintSeen')) {
+    showViewerHint(viewer);
+    writePreference('shilue:viewerHintSeen', 'true');
+  }
   scheduleViewerUpgrade(viewer, reduce ? 80 : 220);
 }
 
@@ -4139,6 +4152,9 @@ async function handleAction(action, target, event) {
     case 'nav':
       navigate(target.dataset.view || 'home');
       break;
+    case 'toggle-layout':
+      toggleLayout(target);
+      break;
     case 'toggle-theme':
       await toggleTheme(target);
       break;
@@ -4432,14 +4448,15 @@ function bindGlobalEvents() {
   });
   window.addEventListener('popstate', handleLocationChange);
   bindLibraryPressGestures();
+  bindPager();
   reducedMotionQuery.addEventListener('change', (event) => {
     state.osReduce = event.matches;
     syncReduceMotion();
-    if (state.view === 'settings' && !layers.length) render({ animate: false });
+    if (mainViews[state.view] && !layers.length) render({ animate: false });
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseToast();
-    else if (!toastState.paused) resumeToast();
+    else resumeToast();
   });
 }
 
@@ -4468,16 +4485,40 @@ window.__handleBack = function handleBack() {
   return false;
 };
 
+// Run once, in parallel with IndexedDB. A slow library only waits for the exit.
+async function playIntro(boot) {
+  if (!boot || effectiveReduceMotion() || !boot.animate) return;
+  const easing = 'cubic-bezier(.2,.8,.2,1)';
+  const icon = boot.querySelector('.boot__icon');
+  const brand = boot.querySelector('.boot__brand');
+  icon.animate([
+    { transform: 'scale(.92) rotate(-6deg)' },
+    { transform: 'scale(1.04) rotate(2deg)', offset: .65 },
+    { transform: 'none' },
+  ], { duration: 520, easing });
+  const reveal = brand.animate([
+    { opacity: 0, transform: 'translateY(16px)' },
+    { opacity: 1, transform: 'none', offset: .7 },
+    { opacity: 1, transform: 'none' },
+  ], { delay: 140, duration: 600, easing, fill: 'backwards' });
+  await reveal.finished?.catch(() => {});
+}
+
 async function init() {
   state.theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
   state.osReduce = Boolean(reducedMotionQuery.matches);
   state.reducePref = readBoolean('shilue:reduce');
   syncReduceMotion();
-  themeMeta.setAttribute('content', state.theme === 'dark' ? '#0F1612' : '#F4EFE4');
+  themeMeta.setAttribute('content', state.theme === 'dark' ? '#161616' : '#FFFFFF');
   syncNativeChrome();
   bindGlobalEvents();
   try {
-    const [books, images] = await Promise.all([db.getAllBooks(), db.getAllImages()]);
+    const boot = screen.querySelector('.boot');
+    const [books, images] = await Promise.all([db.getAllBooks(), db.getAllImages(), playIntro(boot)]);
+    if (boot?.animate && !effectiveReduceMotion()) {
+      const exit = boot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+      await exit.finished?.catch(() => {});
+    }
     state.books = books;
     state.images = images;
     state.loaded = true;
@@ -4486,7 +4527,7 @@ async function init() {
     state.bookId = route.bookId;
     history.replaceState({ shilue: true, view: state.view, bookId: state.bookId }, '', routeHash());
     render({ animate: true });
-    window.scrollTo(0, 0);
+    screen.parentElement.scrollTop = 0;
     if (state.view === 'book') playBookOpenMotion();
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().catch(() => {});

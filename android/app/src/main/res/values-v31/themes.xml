@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        Android 12+ 系统启动画面：奶油纸底 + 拾略自绘的透明攻略册图标。
+        Android 12+ 系统启动画面：白色底 + 拾略自绘的攻略册图标。
         启动后进入同名主题，WebView 以奶油色为底，避免白闪。
     -->
     <style name="Theme.Shilue" parent="@style/Theme.Shilue.Base">
@@ -10,7 +10,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowSplashScreenBackground">@color/cream</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_art</item>
-        <!-- 专用启动图本身为不透明奶油底；遮罩底也显式同色，双重保证不露黑圈。 -->
+        <!-- 专用启动图本身为不透明白底；遮罩底也显式同色，双重保证不露黑圈。 -->
         <item name="android:windowSplashScreenIconBackgroundColor">@color/cream</item>
     </style>
 </resources>

@@ -10,7 +10,7 @@
     可用 -JdkHome 或 JAVA_HOME 覆盖），不下载 JDK。
   * 网页资源：项目根 app/ 有 index.html 时直接作为 assets 源目录打包；否则用 android/app/placeholder-assets 占位。
     （由 android/app/build.gradle 判断；本脚本再次校验 APK 内 assets 与源目录逐文件 SHA256 一致。）
-  * 输出：dist/拾略-v1.7.3-debug.apk（+ .sha256、build-info.txt）。
+  * 输出：dist/拾略-v1.9.1-debug.apk（+ .sha256、build-info.txt）。
   * 校验：aapt2 dump badging、apksigner verify、zipalign -c、APK 内 assets 与源目录逐文件比对。
     （旧 aapt.exe 打不开含中文的路径，因此用 build-tools 34 自带的 aapt2。）
   * 若 .tooling 工具链缺失，会自动调用 scripts/android/setup-toolchain.ps1（仅写入 .tooling/）。
@@ -59,7 +59,7 @@ $androidUserHome = Join-Path $toolingDir 'android-user'
 $homeDir = Join-Path $toolingDir 'home'
 $tempDir = Join-Path $toolingDir 'tmp'
 $distDir = Join-Path $projectRoot 'dist'
-$apkName = '拾略-v1.7.3-debug.apk'
+$apkName = '拾略-v1.9.1-debug.apk'
 $apkOut = Join-Path $distDir $apkName
 
 foreach ($dir in @($gradleUserHome, $androidUserHome, $homeDir, $tempDir, $distDir)) {
@@ -227,7 +227,7 @@ if (-not $SkipVerify) {
         })
     foreach ($line in $badgeSummary) { Write-Host "  [aapt2] $line" }
 
-    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='12' versionName='1\.7\.3'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 12 / 1.7.3）'
+    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='15' versionName='1\.9\.1'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 15 / 1.9.1）'
     Assert-True ($badging -match "(?m)^sdkVersion:'26'\r?$") 'minSdk 应为 26'
     Assert-True ($badging -match "(?m)^targetSdkVersion:'34'\r?$") 'targetSdk 应为 34'
     Assert-True ($badging -match "(?m)^application-label:'拾略'\r?$") '应用名应为「拾略」'
@@ -344,12 +344,13 @@ if (-not $SkipVerify) {
     Assert-True ($mainActivitySource -match 'setOnApplyWindowInsetsListener' -and $mainActivitySource -match '__setNativeInsets' -and $mainActivitySource -match 'setOverlayBars') 'MainActivity 缺少全面屏安全区/软键盘 insets 注入或弹层/看图系统栏模式切换：全面屏适配不完整'
     $stylesSource = Get-Content -LiteralPath (Join-Path $assetSourceRoot 'styles.css') -Raw -Encoding UTF8
     Assert-True ($stylesSource -match '--safe-top:' -and $stylesSource -match 'var\(--safe-bottom\)' -and $stylesSource -match '--ime-bottom') 'styles.css 缺少安全区/软键盘变量接入'
-    $postStyleIndex = $stylesSource.IndexOf('拾略 1.7')
-    Assert-True ($postStyleIndex -gt 0) 'styles.css 缺少 v1.7 攻略册/看图器样式段'
-    $postStylesSource = $stylesSource.Substring($postStyleIndex)
+    $postRule = [regex]::Match($stylesSource, '(?m)^\.post-screen\s*\{')
+    $viewerSurface = [regex]::Match($stylesSource, '(?m)^\.viewer-surface\s*\{')
+    Assert-True ($postRule.Success -and $viewerSurface.Success) 'styles.css 缺少攻略册或看图器样式段'
+    $postStylesSource = $stylesSource.Substring([Math]::Min($postRule.Index, $viewerSurface.Index))
     Assert-True (-not ($postStylesSource -match 'env\(safe-area-inset')) '攻略册与看图器安全区必须使用原生注入的 --safe-*，不能回退到 WebView 中为 0 的 env()'
     Assert-True (-not ($postStylesSource -match '\.viewer-surface\.is-chrome-hidden\s+\.viewer__img')) '隐藏看图工具栏时不得改动图片尺寸/圆角/阴影，避免缩放跳动'
-    Assert-True ($stylesSource -match '--photo-bg:\s*#e9dfd0' -and $stylesSource -match '--photo-surface:\s*#fbf6ee' -and $stylesSource -match '\.screen-leaving\s*\{' -and $stylesSource -match '\.batch-bar\s*\{') 'styles.css 缺少分层浅暖画布/奶白编辑面、无拉伸页面退场动画或批量选择条样式'
+    Assert-True ($stylesSource -match '--photo-bg:\s*#f2f2f2' -and $stylesSource -match '--photo-surface:\s*#ffffff' -and $stylesSource -match '\.screen-leaving\s*\{' -and $stylesSource -match '\.batch-bar\s*\{') 'styles.css 缺少分层浅灰画布/白色编辑面、无拉伸页面退场动画或批量选择条样式'
     Assert-True (-not ($stylesSource -match '\.book-flight\b')) 'styles.css 不应残留会拉伸图片的 .book-flight 样式'
     $bookRule = [regex]::Match($stylesSource, '\.post-slide > img\s*\{[^}]*\}').Value
     Assert-True ($bookRule -match 'border-radius:\s*10px' -and $bookRule -match 'box-shadow:') '攻略图应为 10px 小圆角并带阴影'
@@ -360,30 +361,30 @@ if (-not $SkipVerify) {
     $viewerRule = [regex]::Match($stylesSource, '\.viewer__img\s*\{[^}]*\}').Value
     Assert-True ($viewerRule -match 'border-radius:\s*10px' -and $viewerRule -match 'box-shadow:') '全屏看图图片应为 10px 圆角并带阴影'
     $appSource = Get-Content -LiteralPath (Join-Path $assetSourceRoot 'js\app.js') -Raw -Encoding UTF8
-    Assert-True ($appSource -match "state\.view === 'book'" -and $appSource -match "mode = 'paper'" -and $appSource -match "top\.kind === 'viewer'\) mode = 'paper'") '页面脚本缺少浅暖纸攻略册/看图器的 paper 系统栏模式'
+    Assert-True ($appSource -match "state\.view === 'book'" -and $appSource -match "mode = 'paper'" -and $appSource -match "top\.kind === 'viewer'\) mode = 'paper'") '页面脚本缺少浅色攻略册/看图器的 paper 系统栏模式'
     Assert-True ($appSource -match 'requestIdleCallback' -and $appSource -match 'scheduleViewerUpgrade') '看图器升级原图必须延后到入场结束并让出交互' 
     Assert-True ($appSource -match 'function beginScreenLeave' -and $appSource -match 'function playBookOpenMotion' -and $appSource -match 'bindLibraryPressGestures' -and $appSource -match 'function askDeleteBatchSelection') '页面脚本缺少无拉伸页面转场或长按批量选择/删除实现'
     Assert-True (-not ($appSource -match 'createBookFlight|createViewerFlight|viewerTargetRect')) '页面脚本不应残留会以不同横纵倍率拉伸图片的飞行层实现'
     $javaSource = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\java\com\shilue\app\MainActivity.java') -Raw -Encoding UTF8
-    Assert-True ($javaSource -match '"paper"\.equals\(mode\)' -and $javaSource -match 'boolean paperBars = "paper"\.equals\(overlayBarMode\)') '原生壳缺少浅暖纸 paper 系统栏模式（强制两条栏都用深色图标）'
+    Assert-True ($javaSource -match '"paper"\.equals\(mode\)' -and $javaSource -match 'boolean paperBars = "paper"\.equals\(overlayBarMode\)') '原生壳缺少浅色 paper 系统栏模式（强制两条栏都用深色图标）'
     Assert-True (-not ($appSource -match 'renderGear|openGearMoveSheet|gearNodes')) '页面脚本不应残留已取消的装备版测试代码'
     $dbSource = Get-Content -LiteralPath (Join-Path $assetSourceRoot 'js\db.js') -Raw -Encoding UTF8
     Assert-True ($dbSource -match 'DB_VERSION = 1' -and -not ($dbSource -match 'gearNodes|GEAR_DB_NAME')) 'db.js 应回到纯相册版 v1，不保留装备测试库'
     Assert-True ($appSource -match 'GALLERY_PAGE_SIZE = 24' -and $appSource -match 'prepareGalleryWindow' -and $appSource -match 'releaseGalleryWindow' -and $appSource -match 'syncPostSlideWindow') '页面脚本缺少分页图片窗口或攻略册相邻窗口释放实现'
-    Assert-True (-not ($appSource -match 'bindMainPageSwipes|playSwipeEnter|mainSwipe|enteringAnimation|screen-leaving--swipe')) '用户已取消滑屏：页面脚本必须彻底移除手势、跟手位移和方向性滑屏动画'
+    Assert-True ($appSource -match 'bindPager' -and $appSource -match 'scrollend' -and $stylesSource -match '\.main-pager\s*\{[^}]*scroll-snap-type:\s*x mandatory' -and $stylesSource -match '\.main-pane\s*\{[^}]*scroll-snap-stop:\s*always') '缺少主页原生分页吸附与路由同步'
     Assert-True ($appSource -match 'function beginScreenLeave' -and $appSource -match 'function playBookOpenMotion') '应保留底部导航切页与攻略册/看图器的无拉伸转场'
     Assert-True ($stylesSource -match '\.gallery-pager\s*\{' -and $stylesSource -match '\.post-slide > img:not\(\[src\]\)') 'styles.css 缺少分页器或离页图片隐藏样式'
     $mainScreenRule = [regex]::Match($stylesSource, '\.screen--home,\s*\.screen--images,\s*\.screen--settings\s*\{[^}]*\}').Value
-    Assert-True (-not ($mainScreenRule -match 'will-change|translateZ|backface-visibility|touch-action')) '取消滑屏后应清理主页面为拖动添加的常驻合成层/手势规则'
+    Assert-True (-not ($mainScreenRule -match 'will-change|translateZ|backface-visibility|touch-action')) '主页由原生滚动处理，不应添加常驻合成层'
     Assert-True (-not ($stylesSource -match 'touch-action:\s*pan-y')) '不应残留滑屏专用 pan-y 规则'
     $darkRule = [regex]::Match($stylesSource, 'html\[data-theme="dark"\]\s*\{[^}]*\}').Value
-    Assert-True ($darkRule -match '--ink:\s*#e4e8e0' -and $darkRule -match '--lime:\s*#a9d687' -and $stylesSource -match 'html\[data-theme="dark"\] \.marker\s*\{' -and $stylesSource -match 'html\[data-theme="dark"\] \.dock__item\.is-active\s*\{') '暗色模式应为中性柔和象牙字 + 低饱和青柠，并修正 marker/活动导航的叠色对比'
-    Assert-True ($stylesSource -match 'html\[data-theme="dark"\] \.home-intro h1\s*\{\s*color:\s*#f2e5aa' -and $stylesSource -match 'html\[data-theme="dark"\] \.home-intro h1 \.marker::after\s*\{\s*display:\s*none') '暗色首页“你的攻略，都好好收着。”整句含标点应为柔和淡黄色，并去掉该句高亮底避免叠色'
+    Assert-True ($darkRule -match '--ink:\s*#f7f7f7' -and $darkRule -match '--on-tint:\s*#ffd1da' -and $stylesSource -match '\.dock__item\.is-active \.dock__symbol\s*\{[^}]*var\(--on-tint\)') '深色主题需提供高对比文字及选中导航图标'
+    Assert-True ($stylesSource -match '\.layout-button\[aria-pressed="true"\]' -and $stylesSource -match '\.book-grid\.is-list' -and $stylesSource -match '\.masonry\.is-compact') '书架和图片页布局切换样式缺失'
     $adaptive = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml') -Raw -Encoding UTF8
     $adaptive33 = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\mipmap-anydpi-v33\ic_launcher.xml') -Raw -Encoding UTF8
     $splash = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\drawable\ic_splash.xml') -Raw -Encoding UTF8
     $colors = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\values\colors.xml') -Raw -Encoding UTF8
-    Assert-True ($adaptive -match '@drawable/ic_launcher_foreground' -and $adaptive33 -match '@drawable/ic_launcher_foreground' -and $colors -match 'ic_launcher_background">#00000000' -and $splash -match 'ic_splash_art') '原生自适应应使用烘焙安全区的前景PNG，旧系统启动徽标应改用不透明奶油底专用图'
+    Assert-True ($adaptive -match '@drawable/ic_launcher_foreground' -and $adaptive33 -match '@drawable/ic_launcher_foreground' -and $colors -match 'ic_launcher_background">#FFE891' -and $splash -match 'ic_splash_art') '原生自适应应使用烘焙安全区的前景PNG，旧系统启动徽标应改用不透明白底专用图'
     Assert-True (-not ($adaptive33 -match 'monochrome') -and -not (Test-Path -LiteralPath (Join-Path $androidDir 'app\src\main\res\drawable\ic_launcher_monochrome.xml'))) 'Android 13 单色层仍指向旧图标，应移除'
     $foregroundPng = Join-Path $androidDir 'app\src\main\res\drawable-nodpi\ic_launcher_foreground.png'
     $foregroundXml = Join-Path $androidDir 'app\src\main\res\drawable\ic_launcher_foreground.xml'
@@ -392,25 +393,25 @@ if (-not $SkipVerify) {
     $foregroundBytes = [IO.File]::ReadAllBytes($foregroundPng)
     $foregroundWidth = ([int]$foregroundBytes[16] -shl 24) -bor ([int]$foregroundBytes[17] -shl 16) -bor ([int]$foregroundBytes[18] -shl 8) -bor [int]$foregroundBytes[19]
     $foregroundHeight = ([int]$foregroundBytes[20] -shl 24) -bor ([int]$foregroundBytes[21] -shl 16) -bor ([int]$foregroundBytes[22] -shl 8) -bor [int]$foregroundBytes[23]
-    Assert-True ($foregroundWidth -eq 432 -and $foregroundHeight -eq 432 -and $foregroundBytes[25] -eq 6) '自适应前景必须是432×432 RGBA PNG：108dp画布，内嵌约216px(54dp)可见插画与透明安全区'
+    Assert-True ($foregroundWidth -eq 432 -and $foregroundHeight -eq 432 -and $foregroundBytes[25] -eq 6) '自适应前景必须是432×432 RGBA PNG：108dp画布，内嵌约176px(44dp)照片书签与透明安全区'
     $splashPng = Join-Path $androidDir 'app\src\main\res\drawable-xxxhdpi\ic_splash_art.png'
-    Assert-True (Test-Path -LiteralPath $splashPng) '缺少Android专用不透明奶油底启动图'
+    Assert-True (Test-Path -LiteralPath $splashPng) '缺少Android专用不透明白底启动图'
     $splashBytes = [IO.File]::ReadAllBytes($splashPng)
     $splashWidth = ([int]$splashBytes[16] -shl 24) -bor ([int]$splashBytes[17] -shl 16) -bor ([int]$splashBytes[18] -shl 8) -bor [int]$splashBytes[19]
     $splashHeight = ([int]$splashBytes[20] -shl 24) -bor ([int]$splashBytes[21] -shl 16) -bor ([int]$splashBytes[22] -shl 8) -bor [int]$splashBytes[23]
-    Assert-True ($splashWidth -eq 1152 -and $splashHeight -eq 1152 -and $splashBytes[25] -eq 2) 'Android启动图必须是1152×1152不透明RGB奶油底专用PNG，不能带alpha黑边'
+    Assert-True ($splashWidth -eq 1152 -and $splashHeight -eq 1152 -and $splashBytes[25] -eq 2) 'Android启动图必须是1152×1152不透明RGB白底专用PNG，不能带alpha黑边'
     $splashTheme = Get-Content -LiteralPath (Join-Path $androidDir 'app\src\main\res\values-v31\themes.xml') -Raw -Encoding UTF8
-    Assert-True ($splashTheme -match 'windowSplashScreenAnimatedIcon">@drawable/ic_splash_art' -and $splashTheme -match 'windowSplashScreenIconBackgroundColor">@color/cream') 'Android 12+ 启动画面应直接显示不透明奶油底专用图，并保留奶油色遮罩底，彻底避免透明图黑圈'
+    Assert-True ($splashTheme -match 'windowSplashScreenAnimatedIcon">@drawable/ic_splash_art' -and $splashTheme -match 'windowSplashScreenIconBackgroundColor">@color/cream') 'Android 12+ 启动画面应直接显示不透明白底专用图，并保留白色遮罩底，彻底避免透明图黑圈'
     Assert-True ($stylesSource -match '\.boot__icon\s*\{[^}]*width:\s*96px[^}]*object-fit:\s*contain;' -and -not ([regex]::Match($stylesSource, '\.boot__icon\s*\{[^}]*\}').Value -match 'drop-shadow|filter:')) 'Web 加载页图标不应叠加暗色投影/描边，避免出现黑圈'
-    Assert-True ($appSource -match 'class="brand-mark \$\{extraClass\}"' -and $appSource -match 'brand-mark__ribbon' -and -not ($appSource -match 'brand-mark--image')) '软件界面内品牌标识必须保持上一版三路径矢量标志，不得替换为桌面/加载插画'
+    Assert-True ($appSource -match 'class="brand-mark ' -and $appSource -match 'assets/icons/icon-192.png' -and $appSource -match 'assets/icons/album.svg' -and (Test-Path -LiteralPath (Join-Path $assetSourceRoot 'assets/icons/album.svg'))) '应用内品牌标识和空书架插画缺失'
     $artMasterPath = Join-Path $projectRoot 'tools\icon-art.svg'
     Assert-True (Test-Path -LiteralPath $artMasterPath) '缺少自绘图标矢量源 tools/icon-art.svg'
     $artMaster = Get-Content -LiteralPath $artMasterPath -Raw -Encoding UTF8
     $webSvg = Get-Content -LiteralPath (Join-Path $assetSourceRoot 'assets\icons\icon.svg') -Raw -Encoding UTF8
-    Assert-True ($artMaster -match '拾略攻略图册图标' -and $artMaster -match 'id="bookShadow"' -and $artMaster -match '#E4F58D' -and $webSvg -ceq $artMaster) '图标应为独立重绘的奶油纸×叶绿×森林攻略册矢量插画，发布icon.svg需与tools母稿一致'
+    Assert-True ($artMaster -match 'id="mark"' -and $artMaster -match 'id="ribbon"' -and $artMaster -match '#FFE891' -and $webSvg -ceq $artMaster) '图标应为独立重绘的晴日图册矢量图标，发布icon.svg需与tools母稿一致'
     Assert-True ((Get-Content -LiteralPath (Join-Path $assetSourceRoot 'index.html') -Raw -Encoding UTF8) -match 'class="boot__icon"' -and (Get-Content -LiteralPath (Join-Path $assetSourceRoot 'manifest.webmanifest') -Raw -Encoding UTF8) -match 'assets/icons/icon-512.png') 'Web 加载图标或 manifest 图标未切换'
     Write-Host '  [webview] assetLoader.shouldInterceptRequest 已接线；INTERNET 权限存在；全面屏 insets 与 setOverlayBars 桥接存在'
-    Write-Host '  [webview] 攻略册安全区/无拉伸转场、图片窗口释放、滑屏已回档仅底部导航、暗色对比、烘焙前景与不透明启动图检查通过'
+    Write-Host '  [webview] 攻略册安全区/无拉伸转场、图片窗口释放、原生主页滑屏与底部导航、暗色对比、烘焙前景与不透明启动图检查通过'
     Write-Host '[verify] 全部通过：aapt2 / apksigner / zipalign / assets 完整性'
 } else {
     Write-Warning '已按 -SkipVerify 跳过 aapt2 / apksigner / zipalign / assets 校验。'
@@ -448,8 +449,8 @@ $assetLabelShort = if ($webIntegrated) { 'app/ (integrated)' } else { 'android/a
 $buildInfo = @(
     'app=拾略'
     'package=com.shilue.app'
-    'versionName=1.7.3'
-    'versionCode=12'
+    'versionName=1.9.1'
+    'versionCode=15'
     'channel=official'
     'minSdk=26'
     'targetSdk=34'

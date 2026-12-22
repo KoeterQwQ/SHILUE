@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- 公共外观：奶油纸底 + 无 ActionBar（内容区完全交给 WebView）。 -->
+    <!-- 公共外观：白色底 + 无 ActionBar（内容区完全交给 WebView）。 -->
     <style name="Theme.Shilue.Base" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:colorBackground">@color/cream</item>
@@ -10,7 +10,7 @@
         <item name="android:colorPrimaryDark">@color/ink</item>
         <item name="android:colorAccent">@color/ink</item>
         <item name="android:statusBarColor">@color/cream</item>
-        <!-- API 26 导航栏不支持深色图标：默认墨绿底 + 亮色图标；API 27+ 在 values-v27 覆盖为奶油底 + 深色图标。 -->
+        <!-- API 26 导航栏不支持深色图标：默认墨绿底 + 亮色图标；API 27+ 在 values-v27 覆盖为白底 + 深色图标。 -->
         <item name="android:navigationBarColor">@color/ink</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 56 400 400" role="img" aria-label="拾略 · 晴日图册">
+  <defs>
+    <linearGradient id="sunlight" x2=".35" y2="1">
+      <stop stop-color="#FFF9CA"/><stop offset=".55" stop-color="#FFE891"/><stop offset="1" stop-color="#FFCA5D"/>
+    </linearGradient>
+    <linearGradient id="cloth" x1=".1" y1="0" x2=".7" y2="1">
+      <stop stop-color="#FFAB73"/><stop offset=".38" stop-color="#FF7154"/><stop offset="1" stop-color="#F32B56"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#FFF9BF"/><stop offset=".4" stop-color="#FFDD62"/><stop offset=".78" stop-color="#F8A22D"/><stop offset="1" stop-color="#FFDC60"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#049BE6"/><stop offset=".57" stop-color="#74E1FA"/><stop offset="1" stop-color="#FFEBBA"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".22" y2="1">
+      <stop stop-color="#0083CD"/><stop offset=".6" stop-color="#00C1CA"/><stop offset="1" stop-color="#8EF8DB"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x2="1" y2=".5">
+      <stop stop-color="#1B5EB7"/><stop offset=".55" stop-color="#24B0F3"/><stop offset="1" stop-color="#087FD3"/>
+    </linearGradient>
+    <clipPath id="picture"><rect x="180" y="156" width="182" height="170" rx="17"/></clipPath>
+    <g id="loop">
+      <circle cx="142" r="14" fill="#B72544"/>
+      <circle cx="142" r="10" fill="#813244"/>
+      <rect x="94" y="-8" width="55" height="22" rx="11" fill="#A83C32"/>
+      <rect x="94" y="-12" width="55" height="21" rx="10.5" fill="url(#gold)"/>
+      <path d="M104-7h31" stroke="#FFFAD7" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path id="spark" d="M0-23Q4-4 20 0 4 4 0 23-4 4-20 0-4-4 0-23Z"/>
+  </defs>
+  <g id="mark" transform="rotate(-9 256 256)">
+    <rect x="115" y="126" width="275" height="292" rx="42" fill="#C97026" opacity=".19"/>
+    <rect x="112" y="116" width="282" height="293" rx="40" fill="#C52840"/>
+    <rect x="129" y="122" width="257" height="275" rx="31" fill="#FFDE9F"/>
+    <rect x="129" y="117" width="257" height="272" rx="28" fill="#FFFBEB"/>
+    <path d="M172 391h177q25 0 34-18" fill="none" stroke="#FFBD60" stroke-width="3"/>
+    <path d="M298 349h48v80l-24-15-24 15Z" fill="#10589B"/>
+    <path d="M298 346h48v78l-24-16-24 16Z" fill="url(#ribbon)"/>
+    <rect x="111" y="99" width="283" height="282" rx="38" fill="#D82E45"/>
+    <rect x="111" y="92" width="283" height="281" rx="38" fill="url(#cloth)"/>
+    <path d="M116 139v-8q0-34 34-34h202q20 0 30 13" stroke="#FFD198" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M154 99v267" stroke="#B8323B" stroke-width="5" opacity=".42"/>
+    <path d="M158 99v267" stroke="#FFA67A" stroke-width="3"/>
+    <use href="#loop" y="152"/><use href="#loop" y="232"/><use href="#loop" y="312"/>
+    <g transform="rotate(5 272 235)">
+      <rect x="171" y="150" width="203" height="206" rx="26" fill="#B72145" opacity=".55"/>
+      <rect x="168" y="144" width="206" height="204" rx="26" fill="#FFFDF3"/>
+      <g clip-path="url(#picture)">
+        <path d="M180 156h182v115H180z" fill="url(#sky)"/>
+        <circle cx="234" cy="204" r="29" fill="#FFF9CF"/>
+        <circle cx="234" cy="204" r="24" fill="url(#gold)"/>
+        <path d="M165 226q8-19 29-15 17-18 35 4 17-1 20 11m32-30q4-13 19-12 17-23 31 2 11 0 15 10" fill="#FFFDF5"/>
+        <path d="M174 222q29 0 54 24l37 24h-94M380 198l-55 31-20 4-52 38h122" fill="#219B99"/>
+        <path d="M170 232q30 1 62 23l22 10h-84m136-7 34-24 38-12v43h-89" fill="#0D7282"/>
+        <path d="M180 259h182v70H180z" fill="url(#sea)"/>
+        <path d="M185 267h45m-17 9h31m53 2h63m-28 11h28m-174 17h50m23 7h22" stroke="#D8FFED" stroke-width="4" stroke-linecap="round"/>
+        <path d="M278 213l-32 55h32Z" fill="#FFFEF2"/>
+        <path d="M284 231v37h23Z" fill="#FFCF58"/>
+        <path d="M241 273h70l-11 12h-49Z" fill="#F53C56"/>
+        <path d="M236 288h75" stroke="#FFFCED" stroke-width="5" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="M349 284l13 21 24 4-17 18 3 24-23-10-22 10 2-24-17-18 25-4Z" fill="#E0542C" stroke="#E0542C" stroke-width="11" stroke-linejoin="round"/>
+    <path d="M349 279l13 21 24 4-17 18 3 24-23-10-22 10 2-24-17-18 25-4Z" fill="url(#gold)" stroke="white" stroke-width="8" stroke-linejoin="round"/>
+    <use href="#spark" x="375" y="137" fill="#FFFDE2"/>
+    <circle cx="342" cy="119" r="6" fill="#FFFDE2"/>
+  </g>
+</svg>

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#F4EFE4" id="theme-color-meta">
+  <meta name="theme-color" content="#FFFFFF" id="theme-color-meta">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="拾略">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="拾略：只存本机的游戏攻略图册。">
+  <meta name="description" content="拾略：只存本机的攻略图册。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>拾略</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -24,17 +24,18 @@
 
   <div class="stage-copy" aria-hidden="true">
     <span class="stage-copy__cn">拾略</span>
-    <span class="stage-copy__en">游戏攻略图册</span>
+    <span class="stage-copy__en">攻略图册</span>
   </div>
 
   <div class="app-shell">
     <div id="app" class="app">
-      <div id="screen" class="screen" tabindex="-1">
-        <div class="boot" aria-label="正在打开拾略">
-          <img class="boot__icon" src="./assets/icons/icon-192.png" alt="" width="96" height="96" draggable="false">
-          <span class="boot__brand">拾略</span>
-          <span class="boot__line" aria-hidden="true"></span>
-          <span class="boot__note">正在打开攻略册</span>
+      <div id="pager">
+        <div id="screen" class="screen" tabindex="-1">
+          <div class="boot" aria-label="正在打开拾略">
+            <img class="boot__icon" src="./assets/icons/icon-192.png" alt="" width="96" height="96" draggable="false">
+            <span class="boot__brand">拾略</span>
+            <span class="boot__line" aria-hidden="true"></span>
+          </div>
         </div>
       </div>
       <nav id="dock" class="dock" aria-label="主导航" hidden></nav>
@@ -48,6 +49,21 @@
 
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <defs>
+      <symbol id="cover-orbit" viewBox="0 0 240 240">
+        <circle cx="168" cy="164" r="84" fill="#fffdf1" opacity=".39"/>
+        <g fill="none" stroke="currentColor">
+          <circle cx="168" cy="164" r="93" opacity=".4"/>
+          <circle cx="168" cy="164" r="107" opacity=".32" stroke-dasharray="2 5"/>
+          <path d="M8 218Q28 113 117 76" opacity=".45"/>
+        </g>
+        <circle cx="77" cy="98" r="4" fill="currentColor"/>
+        <path d="m112 39 3.5 10L126 53l-10.5 3.5L112 67l-3.5-10.5L98 53l10.5-4Z" fill="#fffdf1"/>
+        <path d="m48 135 5 14 14 5-14 5-5 14-5-14-14-5 14-5Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="M13 5h8m-8 4h5m-5 6h8m-8 4h5"/></symbol>
+      <symbol id="i-dense" viewBox="0 0 24 24"><path stroke-width="4" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1z"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>

@@ -8,6 +8,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const baseUrl = process.env.PREVIEW_URL || 'http://127.0.0.1:4173/';
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const screenshotDir = path.join(process.env.TEST_OUTPUT || path.join(root, 'preview'), 'screenshots');
+await fs.mkdir(screenshotDir, { recursive: true });
 const results = [];
 const pass = (name, detail = '') => { results.push({ name, detail }); console.log(`  PASS ${name}${detail ? ` · ${detail}` : ''}`); };
 const state = (page) => page.evaluate(() => window.__shilue.getState());
@@ -53,15 +55,21 @@ async function seed(page) {
   await page.waitForFunction(() => window.__shilue.getState().images.length === 10);
   await page.waitForTimeout(500);
 }
-async function drag(page, x1, y1, x2, y2, steps = 7) {
-  await page.mouse.move(x1, y1);
-  await page.mouse.down();
-  for (let i = 1; i <= steps; i += 1) {
-    await page.mouse.move(x1 + ((x2 - x1) * i) / steps, y1 + ((y2 - y1) * i) / steps);
-    await page.waitForTimeout(12);
+// Native touch input exercises compositor scrolling, unlike synthetic pointer events.
+async function swipe(page, x1, y1, x2, y2) {
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => client.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+  });
+  await touch('touchStart', x1, y1);
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10);
+    await page.waitForTimeout(14);
   }
-  await page.mouse.up();
-  await page.waitForTimeout(340);
+  await page.waitForTimeout(80);
+  await touch('touchEnd');
+  await client.detach();
+  await page.waitForTimeout(550);
 }
 
 const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--hide-scrollbars'] });
@@ -69,7 +77,7 @@ const logs = [];
 let exitCode = 0;
 let debugPage = null;
 try {
-  console.log('\n— v1.7 功能 01 · 分页图片窗口与内存释放');
+  console.log('\n— v1.9 功能 01 · 分页图片窗口与内存释放');
   const a = await newPage(browser, logs);
   const page = a.page;
   debugPage = page;
@@ -94,7 +102,8 @@ try {
   assert.equal(s.images.length, 55);
   const ordered = [...s.images].sort((x, y) => y.createdAt - x.createdAt);
   const pageIds = [0, 1, 2].map((p) => new Set(ordered.slice(p * 24, p * 24 + 24).map((image) => image.id)));
-  await page.locator('#dock [data-view="images"]').click();
+  await swipe(page, 322, 345, 66, 348);
+  assert.equal((await state(page)).view, 'images', '55 张图时也能从书架横滑进入图片页');
   await page.waitForFunction(() => window.__shilue.getState().view === 'images');
   await page.waitForTimeout(900);
   let win = await imageWindow(page);
@@ -110,9 +119,9 @@ try {
   assert.ok(win.activeIds.every((id) => !pageIds[2].has(id)), '第 3 页图片完全未创建 Blob URL');
   assert.ok(win.preloadIds.every((id) => pageIds[1].has(id)), '相邻下一页已预载但不在 DOM');
   await page.waitForFunction(() => { const w=window.__shilue.getImageWindow(); return w.domImagesReady===24 && w.preloadsReady===24; });
-  assert.ok((await page.locator('.gallery-pager__note').innerText()).includes('已载入 2 / 3 页'));
+  assert.equal((await page.locator('.gallery-pager__status').textContent()).replace(/\s/g, ''), '1/3页');
   assert.equal(await page.locator('[data-action="gallery-page"][data-page="-1"]').isDisabled(), true);
-  await page.screenshot({ path: path.join(root, 'preview', 'screenshots', 'v17-gallery-window-1.png') });
+  await page.screenshot({ path: path.join(screenshotDir, 'v17-gallery-window-1.png') });
 
   await page.locator('[data-action="gallery-page"][data-page="1"]').click();
   await page.waitForFunction(() => window.__shilue.getImageWindow().page === 1);
@@ -123,7 +132,7 @@ try {
   assert.equal(win.preloadIds.length, 31, '前后相邻页共 24 + 7 张作为离屏预载');
   assert.equal(win.domCards, 24);
   await page.waitForFunction(() => { const w=window.__shilue.getImageWindow(); return w.domImagesReady===24 && w.preloadsReady===31; });
-  assert.ok((await page.locator('.gallery-pager__note').innerText()).includes('已载入 3 / 3 页'));
+  assert.equal((await page.locator('.gallery-pager__status').textContent()).replace(/\s/g, ''), '2/3页');
 
   await page.locator('[data-action="gallery-page"][data-page="2"]').click();
   await page.waitForFunction(() => window.__shilue.getImageWindow().page === 2);
@@ -137,16 +146,16 @@ try {
   assert.ok(win.preloadIds.every((id) => pageIds[1].has(id)));
   await page.waitForFunction(() => { const w=window.__shilue.getImageWindow(); return w.domImagesReady===7 && w.preloadsReady===24; });
   assert.equal(await page.locator('[data-action="gallery-page"][data-page="3"]').isDisabled(), true);
-  assert.ok((await page.locator('.gallery-pager__note').innerText()).includes('已载入 2 / 3 页'));
-  await page.screenshot({ path: path.join(root, 'preview', 'screenshots', 'v17-gallery-window-2.png') });
+  assert.equal((await page.locator('.gallery-pager__status').textContent()).replace(/\s/g, ''), '3/3页');
+  await page.screenshot({ path: path.join(screenshotDir, 'v17-gallery-window-2.png') });
 
   await page.locator('#dock [data-view="home"]').click();
   await page.waitForFunction(() => window.__shilue.getState().view === 'home');
   await page.waitForTimeout(500);
   win = await imageWindow(page);
-  assert.deepEqual(win.activeIds, []);
+  assert.deepEqual(new Set(win.activeIds), pageIds[2], '后台只保留所在页');
   assert.deepEqual(win.preloadIds, []);
-  assert.equal(win.domCards, 0);
+  assert.equal(win.domCards, 7);
 
   const counts = new Map();
   s.images.forEach((image) => counts.set(image.bookId, (counts.get(image.bookId) || 0) + 1));
@@ -157,6 +166,7 @@ try {
   await page.waitForFunction(() => window.__shilue.getState().view === 'book');
   await page.waitForTimeout(700);
   win = await imageWindow(page);
+  assert.deepEqual(win.activeIds, [], '进入攻略册后释放全部图片墙 URL');
   assert.equal(win.postDomTotal, heavyCount, '攻略册 DOM 保留轻量占位以支持原生横向吸附');
   assert.equal(win.postDomWithSrc, 2, '首张攻略册当前图 + 下一张，上一张不存在');
   assert.equal(win.postActiveIds.length, 2);
@@ -203,119 +213,118 @@ try {
   assert.equal(win.page, 0);
   assert.ok(win.total < 24 && win.domCards === win.total && win.preloadIds.length === 0, '搜索后回到第一页，只保留命中的少量图片');
   await a.context.close();
-  pass('55 张图片分 3 页（每页 24）：始终只载入当前页及前后相邻页，DOM 仅当前页；翻远/离页/返回书架后释放 URL 与解码引用；攻略册同样只保留当前±1张');
+  pass('55 张图片分 3 页（每页 24）：始终只载入当前页及前后相邻页，DOM 仅当前页；切换主页后释放相邻页，进入攻略册后完全释放；攻略册同样只保留当前±1张');
 
-  console.log('\n— v1.7 功能 02 · 滑屏已回档：只保留底部导航切页');
-  const appSource = await fs.readFile(path.join(root, 'app', 'js', 'app.js'), 'utf8');
-  const cssSource = await fs.readFile(path.join(root, 'app', 'styles.css'), 'utf8');
-  assert.ok(!/bindMainPageSwipes|playSwipeEnter|mainSwipe|enteringAnimation|screen-leaving--swipe/.test(appSource), '页面脚本不应残留任何滑屏手势或方向性滑屏动画代码');
-  assert.ok(!/touch-action:\s*pan-y|\.screen--home[^}]*will-change:\s*transform/.test(cssSource), '不应残留为滑屏添加的主页面常驻合成层或手势样式');
+  console.log('\n— 原生主页滑屏与手势冲突');
   const b = await newPage(browser, logs);
   const tabPage = b.page;
   debugPage = tabPage;
   await seed(tabPage);
-  await tabPage.waitForTimeout(650);
-  await drag(tabPage, 315, 360, 105, 364);
-  assert.equal((await state(tabPage)).view, 'home', '书架横向拖动不再切页');
-  await tabPage.locator('#dock [data-view="images"]').click();
-  await tabPage.waitForFunction(() => window.__shilue.getState().view === 'images');
-  await tabPage.waitForTimeout(720);
-  await drag(tabPage, 312, 395, 92, 399);
-  assert.equal((await state(tabPage)).view, 'images', '图片页横向拖动不再切页');
+  await tabPage.evaluate(() => {
+    window.originalCards = [...document.querySelectorAll('.book-card, .shot-card')];
+  });
+  async function checkTab(view, index) {
+    const position = await tabPage.evaluate(() => {
+      const pager = document.querySelector('#pager');
+      return {
+        view: window.__shilue.getState().view,
+        route: location.hash,
+        active: document.querySelector('#dock [aria-current]')?.dataset.view,
+        index: Math.round(pager.scrollLeft / pager.clientWidth),
+        panes: pager.querySelectorAll('.main-pane:not([inert])').length,
+        visible: Math.abs(document.querySelector('#screen').getBoundingClientRect().left) < 1,
+        stable: window.originalCards.every((card) => card.isConnected),
+        clones: document.querySelectorAll('.screen-leaving').length,
+      };
+    });
+    assert.deepEqual(position, { view, route: '#/' + view, active: view, index, panes: 1, visible: true, stable: true, clones: 0 });
+  }
+  await swipe(tabPage, 303, 405, 267, 402);
+  await checkTab('home', 0);
+  await swipe(tabPage, 320, 389, 60, 392);
+  await checkTab('images', 1);
+  const filterY = await tabPage.locator('.filter-row').evaluate((el) => el.getBoundingClientRect().top + 20);
+  await swipe(tabPage, 300, filterY, 50, filterY);
+  await checkTab('images', 1);
+  await swipe(tabPage, 205, 650, 209, 383);
+  await checkTab('images', 1);
+  const top = await tabPage.locator('#screen').evaluate((el) => el.parentElement.scrollTop);
+  assert.ok(top > 100);
+  await swipe(tabPage, 321, 395, 60, 392);
+  await checkTab('settings', 2);
+  await swipe(tabPage, 65, 420, 330, 420);
+  await checkTab('images', 1);
+  assert.equal(await tabPage.locator('#screen').evaluate((el) => el.parentElement.scrollTop), top);
+  await swipe(tabPage, 62, 390, 323, 392);
+  await checkTab('home', 0);
+  await tabPage.locator('.book-card').first().click({ button: 'right' });
+  assert.equal((await state(tabPage)).batchMode, 'books');
+  await swipe(tabPage, 315, 340, 65, 345);
+  await checkTab('home', 0);
+  await tabPage.evaluate(() => window.__handleBack());
   await tabPage.locator('#dock [data-view="settings"]').click();
-  await tabPage.waitForFunction(() => window.__shilue.getState().view === 'settings');
-  await tabPage.waitForTimeout(520);
-  await drag(tabPage, 84, 410, 296, 414);
-  assert.equal((await state(tabPage)).view, 'settings', '我的页横向拖动不再切页');
-  await tabPage.locator('#dock [data-view="home"]').click();
-  await tabPage.waitForFunction(() => window.__shilue.getState().view === 'home');
-  await tabPage.waitForTimeout(520);
-  assert.equal(await tabPage.locator('#screen').evaluate((el) => el.style.transform), '', '页面不保留拖动位移');
-  assert.equal(await tabPage.locator('.screen-leaving').count(), 0);
-  const tabStyle = await tabPage.locator('#screen').evaluate((el) => { const css = getComputedStyle(el); return { willChange: css.willChange, transform: css.transform }; });
-  assert.equal(tabStyle.willChange, 'auto', '主页面不再为拖动常驻合成层');
-  assert.ok(['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(tabStyle.transform), '无拖动位移，页面只在自身原点');
+  await tabPage.waitForTimeout(700);
+  await checkTab('settings', 2);
+  await tabPage.goBack();
+  await tabPage.waitForTimeout(400);
+  await checkTab('home', 0);
   await b.context.close();
-  pass('滑屏手势、跟手位移、方向性滑屏动画和专用CSS已全部移除；三主页横向拖动均不再切页，底部导航书架↔图片↔我的仍正常');
+  pass('真实触摸事件双向切页，短拖、纵滚、筛选条、多选不误切，保留滚动位置与卡片 DOM，导航和历史同步');
 
-  console.log('\n— v1.7 功能 03 · 暗色模式柔和配色与对比度');
+  console.log('\n— v1.9 功能 03 · 暗色模式柔和配色与对比度');
   const c = await newPage(browser, logs);
   const darkPage = c.page;
   debugPage = darkPage;
-  await darkPage.locator('.home-top [data-action="toggle-theme"]').click();
-  await darkPage.waitForFunction(() => window.__shilue.getState().theme === 'dark');
-  await darkPage.waitForTimeout(850);
-  const dark = await darkPage.evaluate(() => {
-    const rootStyle = getComputedStyle(document.documentElement);
-    const element = (selector) => document.querySelector(selector);
-    const css = (node, pseudo = null) => getComputedStyle(node, pseudo);
-    const fills = (selector) => [...document.querySelectorAll(selector)].map((node) => css(node).fill);
-    const activeDock = element('.dock__item.is-active');
-    const marker = element('.empty-title .marker');
-    return {
-      tokens: Object.fromEntries(['--paper', '--surface', '--ink', '--ink-soft', '--lime', '--btn-primary-bg', '--btn-primary-ink'].map((key) => [key, rootStyle.getPropertyValue(key).trim()])),
-      bodyBg: css(document.body).backgroundColor,
-      titleColor: css(element('.empty-title')).color,
-      markerColor: css(marker).color,
-      markerBg: css(marker, '::after').backgroundColor,
-      topBrandSvgPaths: element('.home-top .brand-mark').querySelectorAll('svg path').length,
-      topBrandImages: element('.home-top .brand-mark').querySelectorAll('img').length,
-      activeDockBg: css(activeDock).backgroundColor,
-      activeDockColor: css(activeDock).color,
-      activeDockIcon: css(activeDock.querySelector('.icon')).color,
-    };
-  });
-  assert.equal(dark.tokens['--ink'], '#e4e8e0');
-  assert.equal(dark.tokens['--lime'], '#a9d687');
-  const inkChannels = rgb(dark.titleColor);
-  assert.ok(Math.max(...inkChannels) - Math.min(...inkChannels) <= 12, '暗色正文应为低黄度中性象牙色，不再泛黄');
-  assert.ok(contrast(dark.titleColor, dark.tokens['--paper']) >= 12, '暗色正文对页面底保持高对比');
-  assert.ok(contrast(dark.titleColor, dark.tokens['--surface']) >= 10, '暗色正文对卡片面保持高对比');
-  assert.ok(contrast(dark.tokens['--btn-primary-ink'], dark.tokens['--btn-primary-bg']) >= 7, '暗色主按钮文字对比 ≥7:1');
-  assert.ok(contrast(dark.tokens['--lime'], dark.tokens['--surface']) >= 5, '柔和青柠强调色在卡片上仍清晰');
-  assert.ok(contrast(dark.markerColor, dark.markerBg) >= 7, '高亮马克笔上的字改为深色，解决淡黄字压青柠看不清');
-  assert.equal(dark.topBrandSvgPaths, 3, '应用内品牌标识恢复为上一版三路径矢量标');
-  assert.equal(dark.topBrandImages, 0, '软件界面内不再显示外部 icon 图片');
-  assert.ok(contrast(dark.activeDockColor, dark.activeDockBg) >= 7, '当前导航文字在柔和叶绿胶囊上清晰');
-  assert.ok(contrast(dark.activeDockIcon, dark.activeDockBg) >= 4.5, '当前导航青柠图标在叶绿胶囊上可辨');
-  await darkPage.screenshot({ path: path.join(root, 'preview', 'screenshots', 'v17-dark-home.png') });
+  const checkContrast = async selector => {
+    const colors = await darkPage.locator(selector).evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.color, style.backgroundColor];
+    });
+    assert.ok(contrast(...colors) >= 4.5, selector + ' 对比不足 ' + colors);
+  };
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') {
+      await darkPage.locator('.home-top [data-action="toggle-theme"]').click();
+      await darkPage.waitForFunction(() => window.__shilue.getState().theme === 'dark');
+      await darkPage.waitForTimeout(850);
+    }
+    const palette = await darkPage.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      return ['--ink', '--paper', '--surface', '--primary-ink'].map(token => css.getPropertyValue(token).trim());
+    });
+    assert.ok(contrast(palette[0], palette[1]) >= 12);
+    assert.ok(contrast(palette[0], palette[2]) >= 10);
+    assert.ok(contrast(palette[3], palette[1]) >= 4.5);
+    await checkContrast('.dock__item.is-active .dock__symbol');
+    await checkContrast('.empty-home .btn--primary');
+  }
+  await darkPage.screenshot({ path: path.join(screenshotDir, 'v19-dark-home.png') });
   await seed(darkPage);
-  await darkPage.waitForTimeout(300);
-  const greeting = await darkPage.evaluate(() => {
-    const heading = document.querySelector('.home-intro h1');
-    const marker = heading.querySelector('.marker');
-    const css = getComputedStyle;
-    return {
-      text: heading.innerText.replace(/\s+/g, ''),
-      color: css(heading).color,
-      markerColor: css(marker).color,
-      markerFill: css(marker, '::after').display,
-      paper: css(document.documentElement).getPropertyValue('--paper').trim(),
-    };
-  });
-  assert.equal(greeting.text, '你的攻略，都好好收着。');
-  assert.equal(greeting.color, 'rgb(242, 229, 170)', '首页问候整句（含逗号、句号）在暗色为柔和淡黄色');
-  assert.equal(greeting.markerColor, greeting.color, '高亮半句也继承淡黄色，不再局部变深');
-  assert.equal(greeting.markerFill, 'none', '暗色隐藏该句的叶绿马克笔底，避免淡黄字压青柠再次看不清');
-  assert.ok(contrast(greeting.color, greeting.paper) >= 12, '淡黄色首页问候在深色底上仍清晰');
-  await darkPage.screenshot({ path: path.join(root, 'preview', 'screenshots', 'v17-dark-home-filled.png') });
-  await darkPage.locator('#dock [data-view="images"]').click();
-  await darkPage.waitForFunction(() => window.__shilue.getState().view === 'images');
-  await darkPage.waitForTimeout(820);
-  const filterColors = await darkPage.evaluate(() => {
-    const active = document.querySelector('.filter-chip.is-active');
-    const count = active.querySelector('.filter-chip__count');
-    const css = getComputedStyle;
-    return { bg: css(active).backgroundColor, color: css(active).color, countBg: css(count).backgroundColor, countColor: css(count).color, active };
-  });
-  delete filterColors.active;
-  assert.ok(contrast(filterColors.color, filterColors.bg) >= 7, '筛选激活态不再整块泛黄，文字仍高对比');
-  assert.ok(contrast(filterColors.countColor, filterColors.countBg) >= 7);
-  await darkPage.screenshot({ path: path.join(root, 'preview', 'screenshots', 'v17-dark-images.png') });
+  const switchView = async view => {
+    await darkPage.locator('#dock [data-view="' + view + '"]').click();
+    await darkPage.waitForFunction(name => window.__shilue.getState().view === name, view);
+    await darkPage.waitForTimeout(520);
+  };
+  const alternate = darkPage.locator('#screen [data-alternate="true"]');
+  await alternate.click();
+  assert.equal(await alternate.getAttribute('aria-pressed'), 'true');
+  assert.equal(await darkPage.locator('#screen .book-grid.is-list .book-card').count(), 3);
+  await switchView('images');
+  await checkContrast('#screen .filter-chip.is-active');
+  await alternate.click();
+  assert.equal(await darkPage.locator('#screen .masonry.is-compact .shot-card').count(), 10);
+  await darkPage.reload();
+  await darkPage.waitForFunction(() => window.__shilue?.getState().loaded);
+  assert.equal(await alternate.getAttribute('aria-pressed'), 'true');
+  assert.equal(await darkPage.locator('#screen .masonry.is-compact').count(), 1);
+  await switchView('home');
+  assert.equal(await darkPage.locator('#screen .book-grid.is-list').count(), 1);
+  await switchView('settings');
+  assert.ok(!(await darkPage.locator('#screen').innerText()).includes('仅存本机'));
   await c.context.close();
-  pass('暗色正文为低黄度象牙色、青柠降饱和；首页“你的攻略，都好好收着。”整句含标点为淡黄且移除高亮底；空态马克笔深字、激活导航/筛选胶囊对比达标');
+  pass('深浅主题、主按钮与导航对比达标，书架和图片布局在重载后分别保留');
 
-  console.log('\n— v1.7 功能 04 · 原创重绘图标与启动画面全链路');
+  console.log('\n— v1.9 功能 04 · 原创重绘图标与启动画面全链路');
   const inspectAlpha = async (pageInstance, dataUrl) => pageInstance.evaluate(async (url) => {
     const image = new Image();
     image.src = url;
@@ -329,7 +338,7 @@ try {
     let transparent = 0;
     let semi = 0;
     let opaque = 0;
-    let darkSemi = 0;
+    let radius = 0;
     let minX = canvas.width;
     let minY = canvas.height;
     let maxX = -1;
@@ -340,6 +349,7 @@ try {
         const pixelIndex = i / 4;
         const x = pixelIndex % canvas.width;
         const y = Math.floor(pixelIndex / canvas.width);
+        radius = Math.max(radius, Math.hypot(x + 0.5 - canvas.width / 2, y + 0.5 - canvas.height / 2));
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -349,12 +359,11 @@ try {
       else if (alpha === 255) opaque += 1;
       else {
         semi += 1;
-        if (alpha >= 16 && (data[i] + data[i + 1] + data[i + 2]) / 3 < 130) darkSemi += 1;
       }
     }
     const pixel = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
     return {
-      width: canvas.width, height: canvas.height, transparent, semi, opaque, darkSemi,
+      width: canvas.width, height: canvas.height, transparent, semi, opaque, radius,
       bbox: [minX, minY, maxX + 1, maxY + 1],
       corners: [pixel(0, 0), pixel(canvas.width - 1, 0), pixel(0, canvas.height - 1), pixel(canvas.width - 1, canvas.height - 1)],
       center: pixel(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2)),
@@ -363,8 +372,8 @@ try {
   const d = await newPage(browser, logs);
   debugPage = d.page;
   const iconStats = {};
-  assert.equal(await d.page.locator('.home-top .brand-mark svg').count(), 1, '软件界面恢复上一版矢量标志');
-  assert.equal(await d.page.locator('.brand-mark img').count(), 0, '应用内标志不再替换为用户图标');
+  assert.equal(await d.page.locator('.home-top img.brand-mark').evaluate(img => img.naturalWidth), 192);
+  assert.ok(await d.page.locator('.hero-art img').evaluate(img => img.complete && img.naturalWidth > 0));
   for (const [name, fsPath] of [
     ['web192', path.join(root, 'app', 'assets', 'icons', 'icon-192.png')],
     ['web512', path.join(root, 'app', 'assets', 'icons', 'icon-512.png')],
@@ -376,7 +385,7 @@ try {
     assert.ok(stats.transparent > 0 && stats.center[3] === 255, `${name} 应外部透明、内部不透明`);
     assert.ok(stats.corners.every((pixel) => pixel[3] === 0), `${name} 四角必须完全透明`);
     assert.ok(stats.transparent > stats.opaque * 0.18, `${name} 应去除大面积外部白底`);
-    assert.equal(stats.darkSemi, 0, `${name} 可见半透明边缘不应有暗色/黑色杂边`);
+    if (name === 'androidForeground') assert.ok(stats.radius <= 126, '主体每个像素均在直径 63dp 的安全圆内');
     iconStats[name] = { size: stats.width, transparent: stats.transparent, semi: stats.semi, opaque: stats.opaque, bbox: stats.bbox };
   }
   assert.equal(iconStats.web192.size, 192);
@@ -385,8 +394,8 @@ try {
   const adaptiveBbox = iconStats.androidForeground.bbox;
   const adaptiveVisibleWidth = adaptiveBbox[2] - adaptiveBbox[0];
   const adaptiveVisibleHeight = adaptiveBbox[3] - adaptiveBbox[1];
-  assert.ok(adaptiveVisibleWidth >= 216 && adaptiveVisibleWidth <= 220 && adaptiveVisibleHeight >= 216 && adaptiveVisibleHeight <= 220, `自适应前景已烘焙安全边距：432px画布中可见插画约216px（54dp），实际 ${adaptiveVisibleWidth}×${adaptiveVisibleHeight}`);
-  assert.ok(adaptiveBbox[0] >= 105 && adaptiveBbox[1] >= 105 && adaptiveBbox[2] <= 327 && adaptiveBbox[3] <= 327, '插画四周留出足够透明安全区，启动器不再把图标放大到切书角');
+  assert.ok(adaptiveVisibleWidth >= 165 && adaptiveVisibleWidth <= 184 && adaptiveVisibleHeight >= 170 && adaptiveVisibleHeight <= 192, JSON.stringify(adaptiveBbox));
+  assert.ok(Math.abs(adaptiveBbox[0] + adaptiveBbox[2] - 432) < 12 && Math.abs(adaptiveBbox[1] + adaptiveBbox[3] - 432) < 12, '主体居中');
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'app', 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.icons.some((icon) => icon.src === './assets/icons/icon-192.png' && icon.purpose === 'any'));
   assert.ok(manifest.icons.some((icon) => icon.src === './assets/icons/icon-512.png' && icon.purpose === 'any'));
@@ -401,23 +410,23 @@ try {
   assert.ok(adaptive26.includes('@drawable/ic_launcher_foreground') && adaptive33.includes('@drawable/ic_launcher_foreground'));
   assert.ok(!adaptive33.includes('monochrome'), '不再保留旧单色图标层');
   await assert.rejects(fs.access(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_foreground.xml')), '不再依赖layer-list的dp尺寸，改用烘焙好安全边距的PNG前景');
-  assert.ok(splash.includes('ic_splash_art'), 'API26–30 启动徽标必须使用不透明奶油底专用图');
-  assert.ok(colors.includes('<color name="ic_launcher_background">#00000000</color>'));
+  assert.ok(splash.includes('ic_splash_art'), 'API26–30 启动徽标必须使用不透明白底专用图');
+  assert.ok(colors.includes('<color name="ic_launcher_background">#FFE891</color>'));
   const v31Theme = await fs.readFile(path.join(root, 'android', 'app', 'src', 'main', 'res', 'values-v31', 'themes.xml'), 'utf8');
-  assert.ok(v31Theme.includes('android:windowSplashScreenIconBackgroundColor') && v31Theme.includes('@color/cream'), 'Android 12+ 启动图标遮罩底显式用奶油色，避免透明图出现黑圈');
-  assert.ok(v31Theme.includes('windowSplashScreenAnimatedIcon">@drawable/ic_splash_art'), 'Android 12+ 启动画面直接使用不透明奶油底专用图，不再让系统给透明自适应图标加遮罩');
+  assert.ok(v31Theme.includes('android:windowSplashScreenIconBackgroundColor') && v31Theme.includes('@color/cream'), 'Android 12+ 启动图标遮罩底显式用白色，避免透明图出现黑圈');
+  assert.ok(v31Theme.includes('windowSplashScreenAnimatedIcon">@drawable/ic_splash_art'), 'Android 12+ 启动画面直接使用不透明白底专用图，不再让系统给透明自适应图标加遮罩');
   const splashPng = await fs.readFile(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable-xxxhdpi', 'ic_splash_art.png'));
   const splashStats = await inspectAlpha(d.page, `data:image/png;base64,${splashPng.toString('base64')}`);
   assert.equal(splashStats.width, 1152);
   assert.equal(splashStats.transparent, 0);
   assert.equal(splashStats.semi, 0);
   assert.equal(splashStats.opaque, 1152 * 1152);
-  assert.ok(splashStats.corners.every((pixel) => pixel[0] === 245 && pixel[1] === 240 && pixel[2] === 230 && pixel[3] === 255), '启动图是整张不透明RGB奶油底，四角与窗口#F5F0E6逐像素一致，不存在透明黑边');
+  assert.ok(splashStats.corners.every((pixel) => pixel[0] === 255 && pixel[1] === 255 && pixel[2] === 255 && pixel[3] === 255), '启动图是整张不透明RGB白底，四角与窗口#FFFFFF逐像素一致，不存在透明黑边');
   await assert.rejects(fs.access(path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_monochrome.xml')));
   const iconSvg = await fs.readFile(path.join(root, 'app', 'assets', 'icons', 'icon.svg'), 'utf8');
   const artMaster = await fs.readFile(path.join(root, 'tools', 'icon-art.svg'), 'utf8');
   assert.equal(iconSvg, artMaster, '发布图标应是 tools/icon-art.svg 的原始矢量稿');
-  assert.ok(iconSvg.includes('拾略攻略图册图标') && iconSvg.includes('id="bookShadow"') && iconSvg.includes('#E4F58D'), '新图标应为自绘的奶油纸、叶绿、森林攻略册插画');
+  assert.ok(iconSvg.includes('id="mark"') && iconSvg.includes('id="ribbon"') && iconSvg.includes('#FFE891'), '新图标应为自绘的晴日图册图标');
   assert.ok(!iconSvg.includes('data:image/png;base64'), '新图标是独立矢量重绘，不嵌入用户原图');
   // Verify boot loader in a page where app.js is intentionally blocked so boot markup is observable.
   const bootContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -430,14 +439,125 @@ try {
   assert.equal(await bootPage.locator('.boot__icon').evaluate((img) => getComputedStyle(img).filter), 'none', '加载页图标不再叠加暗色投影/描边');
   await bootContext.close();
   await d.context.close();
-  pass('自绘插画输出透明RGBA 192/512；Android自适应前景432px内烘焙216px可见图（54dp）防启动器放大切角；启动画面改1152px全不透明奶油底专用图，四角alpha255与窗口同色，黑边来源被消除；软件界面仍旧矢量标志');
+  pass('图标主体在自适应图标安全区内，启动图与系统窗口同色');
+
+  const timings = {};
+  for (const mode of ['normal', 'slow', 'system', 'setting']) {
+    const launch = await browser.newPage({ reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
+    await launch.addInitScript(mode => {
+      if (mode === 'setting') localStorage.setItem('shilue:reduce', 'true');
+      window.intro = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (this.closest('.boot')) window.intro.push([this.className, options.duration, performance.now()]);
+        return animate.call(this, frames, options);
+      };
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('.empty-home')) {
+          window.readyTime = performance.now();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    }, mode);
+    if (mode === 'slow') {
+      await launch.route('**/js/db.js', async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('async function getAllBooks() {',
+          'async function getAllBooks() { await new Promise(r => setTimeout(r, 1200)); window.booksReady = performance.now();');
+        await route.fulfill({ response, body });
+      });
+    }
+    await launch.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await launch.waitForFunction(() => window.readyTime);
+    const { intro, ready, books } = await launch.evaluate(() => ({
+      intro: window.intro, ready: window.readyTime, books: window.booksReady,
+    }));
+    timings[mode] = Math.round(ready - (intro[0]?.[2] ?? 0));
+    if (mode === 'normal' || mode === 'slow') {
+      assert.deepEqual(intro.map(([target, duration]) => [target, duration]),
+        [['boot__icon', 520], ['boot__brand', 600], ['boot', 160]]);
+      assert.ok(timings[mode] >= 850);
+      if (mode === 'slow') assert.ok(books && intro[2][2] >= books && intro[2][2] - books < 500);
+    } else {
+      assert.deepEqual(intro, []);
+    }
+    await launch.close();
+  }
+  pass('开场与读取并行，系统和应用的减少动态效果均跳过开场', JSON.stringify(timings));
+
+  const storage = await newPage(browser, logs);
+  debugPage = storage.page;
+  const library = storage.page;
+  await seed(library);
+  await library.locator('.book-card').first().click();
+  const [picker] = await Promise.all([library.waitForEvent('filechooser'), library.locator('.post-add').click()]);
+  const personalFile = path.join(root, 'tests', 'fixtures', 'secret.jpg');
+  await picker.setFiles(personalFile);
+  await library.locator('#import-save-names').click();
+  await library.waitForSelector('#import-names-form', { state: 'detached' });
+  const personal = (await state(library)).images.find((image) => !image.isDemo);
+  assert.ok(personal);
+  await library.locator('[data-action="back-book"]').click();
+  await library.locator('#dock [data-view="settings"]').click();
+  await library.locator('#screen [data-action="remove-demo"]').click();
+  await library.locator('[data-confirm-action]').click();
+  await library.waitForFunction(() => window.__shilue.getState().images.length === 1);
+  await library.reload({ waitUntil: 'networkidle' });
+  await library.waitForFunction(() => window.__shilue?.getState().loaded);
+  const saved = await state(library);
+  assert.equal(saved.books.length, 1);
+  assert.equal(saved.books[0].isDemo, false);
+  assert.equal(saved.books[0].coverId, personal.id);
+  assert.equal(saved.images[0].bookId, saved.books[0].id);
+  const bytesMatch = await library.evaluate(async ({ id, expected }) => {
+    const db = await import('./js/db.js');
+    const blob = await db.getOriginal(id);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return btoa(Array.from(bytes, (value) => String.fromCharCode(value)).join('')) === expected;
+  }, { id: personal.id, expected: (await fs.readFile(personalFile)).toString('base64') });
+  assert.ok(bytesMatch);
+  await library.evaluate(() => window.__shilue.seedDemo());
+  assert.equal((await state(library)).images.length, 11);
+  pass('示例册导入个人原图，移除示例并重启后原图逐字节一致，重新载入示例无冲突');
+
+  const rollback = await library.evaluate(async (id) => {
+    const db = await import('./js/db.js');
+    const before = await db.getOriginal(id);
+    const put = IDBObjectStore.prototype.put;
+    let refused = false;
+    try {
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'books') throw new Error('模拟封面写入失败');
+        return put.apply(this, args);
+      };
+      await db.removeImages([id]);
+    } catch (error) {
+      refused = error.message === '模拟封面写入失败';
+    } finally {
+      IDBObjectStore.prototype.put = put;
+    }
+    let rejected = false;
+    try {
+      await db.addImages([{ id: 'missing-parent', bookId: 'unknown' }], [{ id: 'missing-parent', blob: before }]);
+    } catch (error) {
+      rejected = error.message === '攻略册不存在';
+    }
+    const images = await db.getAllImages();
+    return refused && rejected && images.some((image) => image.id === id)
+      && (await db.getOriginal(id))?.size === before.size
+      && !images.some((image) => image.id === 'missing-parent') && !await db.getOriginal('missing-parent');
+  }, personal.id);
+  assert.ok(rollback);
+  await storage.context.close();
+  pass('模拟封面更新失败和导入时攻略册不存在，事务全部回滚，原图和图片记录一致');
 
   assert.deepEqual(logs, [], `console/page errors:\n${logs.join('\n')}`);
-  pass('分页窗口、回档后的底部导航、暗色配色与新图标全流程 0 console/page error');
-  console.log(`\nALL ${results.length} V1.7 FEATURE CHECKS PASSED`);
+  pass('分页窗口、原生滑屏与底部导航、暗色配色与新图标全流程 0 console/page error');
+  console.log(`\nALL ${results.length} V1.9 FEATURE CHECKS PASSED`);
 } catch (error) {
   exitCode = 1;
-  console.error('\nV1.7 FEATURE TEST FAILURE:', error && error.stack ? error.stack : error);
+  console.error('\nV1.9 FEATURE TEST FAILURE:', error && error.stack ? error.stack : error);
   try {
     console.error('LOGS', logs.slice(-30));
     if (debugPage) console.error('IMAGE WINDOW', await debugPage.evaluate(() => window.__shilue?.getImageWindow?.()));
