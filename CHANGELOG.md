@@ -2,6 +2,23 @@
 
 [下载最新版](https://github.com/KoeterQwQ/SHILUE/releases/latest) · [返回首页](README.md)
 
+## [v2.0](https://github.com/KoeterQwQ/SHILUE/releases/tag/v2.0)
+
+### 导入与原图
+
+- 图片保存后，可在「已保存」面板勾选「删除相册中的原图」。默认保留，也可在「我的 → 数据管理」更改默认勾选状态。每次都能单独调整。
+- 点「完成」并在安卓弹窗中确认后，拾略会逐张核对本机原图和已保存副本的内容。未导入成功、内容发生变化、只读或不支持删除的原图都会保留。
+- 选图优先使用系统文档选择器，只访问手动选择的文件。关闭面板、跳过或取消确认都不会删除相册原图。
+
+### 开屏与设置
+
+- 开屏动效从 1.3 秒缩短至 0.8 秒，保留单次播放和减少动态效果选项。
+- 「我的 → 关于拾略」新增项目链接和手动检查更新，页面底部加入开发者 Kurovsky 的署名。
+
+![拾略 v2.0 的书架、导入面板和设置页](docs/images/import-v2.png)
+
+[对比 v1.9.2 与 v2.0 的源码](https://github.com/KoeterQwQ/SHILUE/compare/v1.9.2...v2.0)
+
 ## [v1.9.2](https://github.com/KoeterQwQ/SHILUE/releases/tag/v1.9.2)
 
 ### 置顶攻略册

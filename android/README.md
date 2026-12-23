@@ -32,10 +32,17 @@ npm test
 ```
 
 - `npm run test:stable` 覆盖导入、原图比对、排序、撤销、搜索与布局。
-- `npm run test:features` 覆盖置顶与取消、分页、横滑、主题、图标、启动时序、示例清理和事务回滚。
+- `npm run test:features` 覆盖置顶与取消、分页、横滑、主题、图标、启动时序、示例清理、事务回滚、导入删除选项和手动检查更新。v2.0 测试使用模拟的 Android 回调，不删除设备文件。
 - 截图默认写入 `preview/screenshots/`。可通过 `PREVIEW_URL` 和 `TEST_OUTPUT` 指定预览地址与测试输出根目录。
 
-移动视口测试无法替代真机验证。发版前建议在手机上检查系统选图、手势返回、桌面图标裁切、旧版覆盖安装和大图库滑动。
+用 JDK 17 单独验证原图摘要比对。测试只使用内存里的样本。
+
+```powershell
+javac -encoding UTF-8 -d .tooling/tmp/java20 android/app/src/main/java/com/shilue/app/SourceDigest.java tests/SourceDigestTest.java
+java -cp .tooling/tmp/java20 com.shilue.app.SourceDigestTest
+```
+
+移动视口测试无法替代真机验证。请用临时测试图片检查确认、取消及不支持删除的来源。发版前建议在手机上检查系统选图、手势返回、桌面图标裁切、旧版覆盖安装和大图库滑动。
 
 ## 构建 APK
 
@@ -72,6 +79,7 @@ pwsh -NoProfile -File scripts/android/build.ps1 -Offline
 
 ## 原生与网页的接口
 
-- `WebViewAssetLoader` 把 `https://appassets.androidplatform.net/assets/` 映射到 APK 内资源。外部网页交给系统浏览器，网络子资源由 WebView 客户端拦截。
+- `WebViewAssetLoader` 把 `https://appassets.androidplatform.net/assets/` 映射到 APK 内资源。外部网页交给系统浏览器，检查更新时仅放行对本项目 GitHub Releases 最新版接口的 GET 请求。
 - `window.ShilueNative` 提供主题、系统栏、触觉反馈和打开外部链接的接口。原生层通过 `__setNativeInsets` 更新安全区，通过 `__handleBack` 让网页先处理弹层和返回操作。
-- 选图优先使用系统照片选择器，按设备能力回退到文档选择器。导入时将原始字节复制为独立 Blob，避免后续依赖临时文件。
+- 选图优先使用 Android 系统文档选择器，无法启动时回退到只读照片选择器。导入时将原始字节复制为独立 Blob。浏览器预览没有安卓授权，只能保留原图。
+- [ImportSources](app/src/main/java/com/shilue/app/ImportSources.java) 仅在内存中管理本次选择的本地文档 URI。页面只能提交批次号、选中序号和已保存副本的摘要。原生确认后，用 [SourceDigest](app/src/main/java/com/shilue/app/SourceDigest.java) 逐项核对，再通过 `DocumentsContract.deleteDocument` 请求删除。取消、读取失败、摘要不符或授权不足时保留原图。

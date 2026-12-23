@@ -7,13 +7,13 @@
 <p align="center">把游戏攻略、旅行路线和食谱截图收进一本本图册，离线也能翻。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.2/Shilue-v1.9.2-debug.apk">下载 Android APK · v1.9.2</a></strong>
+  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0/Shilue-v2.0-debug.apk">下载 Android APK · v2.0</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/releases">所有版本</a>
   &nbsp; · &nbsp; <a href="CHANGELOG.md">更新日志</a>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/issues">反馈问题</a>
 </p>
 
-<p align="center">Android 8.0 及以上 · 8.46 MiB · 无需账号</p>
+<p align="center">Android 8.0 及以上 · 8.47 MiB · 无需账号</p>
 
 ![拾略的书架、攻略册详情与深色模式图片页，展示内置示例](docs/images/overview.png)
 
@@ -34,6 +34,14 @@
 
 </details>
 
+## 导入后要不要保留相册原图？
+
+默认保留。想清理相册时，在「已保存」面板勾选「删除相册中的原图」，点「完成」，再确认删除。点「跳过」、返回或取消确认都会保留原图。只读或不支持删除的来源也会保留。
+
+在 **我的 → 数据管理 → 导入后删除相册原图** 可以更改默认勾选状态。即使开启，每次导入也可以取消勾选。
+
+![拾略 v2.0 的书架、单次导入选项和关于拾略](docs/images/import-v2.png)
+
 ## 整理与查找
 
 | 想做什么 | 操作 |
@@ -47,9 +55,9 @@
 
 ## 安装与更新
 
-从 [GitHub Releases](https://github.com/KoeterQwQ/SHILUE/releases/latest) 的 **Assets** 下载以 `.apk` 结尾的文件。仓库提供的是调试签名构建，`Source code` 压缩包用于开发。
+在 **我的 → 关于拾略 → 检查更新** 查看是否有新版本，也可以从 [GitHub Releases](https://github.com/KoeterQwQ/SHILUE/releases/latest) 的 **Assets** 下载以 `.apk` 结尾的文件。仓库提供的是调试签名构建，`Source code` 压缩包用于开发。
 
-已安装本仓库的 v1.7.3 或 v1.9.1 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
+已安装本仓库的 v1.7.3、v1.9.1 或 v1.9.2 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
 
 > [!IMPORTANT]
 > 导入成功后，拾略会在应用内保存独立副本。删除相册里的源图不会移除这份副本。**卸载拾略或清除应用数据会删除收藏。** 目前没有云同步和整库导出功能，请为重要原图另留备份。
@@ -57,10 +65,10 @@
 <details>
 <summary>校验下载的 APK</summary>
 
-下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v1.9.2/Shilue-v1.9.2-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
+下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0/Shilue-v2.0-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
 
 ```powershell
-Get-FileHash .\Shilue-v1.9.2-debug.apk -Algorithm SHA256
+Get-FileHash .\Shilue-v2.0-debug.apk -Algorithm SHA256
 ```
 
 </details>
@@ -69,10 +77,10 @@ Get-FileHash .\Shilue-v1.9.2-debug.apk -Algorithm SHA256
 
 - 图片由 Android 系统选择器导入，拾略不扫描整个相册。每次最多选择 100 张，实际数量受系统限制，单张上限 40 MiB。
 - 图片和备注保存在本机的 IndexedDB 中。导入副本和缩略图会占用额外空间。
-- 界面资源随 APK 一起安装。应用声明了 `INTERNET` 权限，WebView 通过本地资源加载器提供界面并拦截外部网络资源。打开备注中的网页时会转到外部浏览器。
+- 界面资源随 APK 安装。点「检查更新」时才会请求 GitHub 的最新发布信息，不发送照片或备注。项目链接和备注中的网页用系统浏览器打开。
 
 ## 开发与许可
 
 [本地预览、测试与 Android 构建](android/README.md) · [设计与实现](DESIGN.md) · [示例图制作](tools/demo-guides/README.md)
 
-项目采用 [MIT 许可](LICENSE)。内置字体 [站酷小薇体](app/assets/fonts/OFL-ZCOOLXiaoWei.txt) 和 [Space Grotesk](app/assets/fonts/OFL-SpaceGrotesk.txt) 各自遵循 SIL Open Font License。
+开发者 **Kurovsky**。项目采用 [MIT 许可](LICENSE)。内置字体 [站酷小薇体](app/assets/fonts/OFL-ZCOOLXiaoWei.txt) 和 [Space Grotesk](app/assets/fonts/OFL-SpaceGrotesk.txt) 各自遵循 SIL Open Font License。

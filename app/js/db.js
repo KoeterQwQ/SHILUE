@@ -48,9 +48,9 @@ function transactionDone(tx) {
   });
 }
 
-async function withTransaction(storeNames, mode, work) {
+async function withTransaction(storeNames, mode, work, options) {
   const db = await openDatabase();
-  const tx = db.transaction(storeNames, mode);
+  const tx = db.transaction(storeNames, mode, options);
   const done = transactionDone(tx);
   try {
     const result = await work(tx);
@@ -110,7 +110,7 @@ export async function addImages(images, originals, { newBooks = [], covers = new
       updated.set(bookId, book);
     }
     return updated;
-  });
+  }, { durability: 'strict' });
 }
 
 export async function patchImages(patches) {

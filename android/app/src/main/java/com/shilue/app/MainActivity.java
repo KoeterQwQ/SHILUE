@@ -54,7 +54,7 @@ import java.util.Locale;
  *
  * <p>离线网页资源来自 APK 的 assets 根目录（构建时直接映射项目根 app/），通过
  * WebViewAssetLoader 在 {@code shouldInterceptRequest} 中本地返回（地址为
- * {@code https://appassets.androidplatform.net/assets/}），不需要 file:// 访问，也不会发起真实网络请求。
+ * {@code https://appassets.androidplatform.net/assets/}），不需要 file:// 访问。点击检查更新时允许访问固定的 GitHub 接口。
  * 清单仍声明 INTERNET 权限，因为 Android WebView 对任何 http(s) 地址都要求该权限，即使响应来自本地拦截。</p>
  *
  * <p>页面契约：</p>
@@ -69,6 +69,9 @@ import java.util.Locale;
 public class MainActivity extends ComponentActivity {
 
     private static final String TAG = "Shilue";
+
+    private static final String LATEST_RELEASE = "https://api.github.com/repos/KoeterQwQ/SHILUE/releases/latest";
+    private final ImportSources importSources = new ImportSources();
 
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String ASSET_BASE_URL = "https://appassets.androidplatform.net/assets/";
@@ -212,6 +215,7 @@ public class MainActivity extends ComponentActivity {
         view.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView webView, String url, Bitmap favicon) {
+                importSources.clear();
                 // A fresh document starts in the light app chrome, never in viewer mode.
                 overlayBarMode = "theme";
                 pageReadyForInsets = false;
@@ -241,8 +245,11 @@ public class MainActivity extends ComponentActivity {
                 if (local != null) {
                     return local;
                 }
-                // 本应用只有本地离线资源。任何落到这里的 http(s) 网络请求一律明确拒绝，
-                // 避免声明 INTERNET 权限后意外访问外部网络。（主框架外链由 shouldOverrideUrlLoading 交给浏览器。）
+                // Only the anonymous GET for a user-initiated version check can leave the WebView.
+                if (!request.isForMainFrame() && "GET".equals(request.getMethod())
+                        && LATEST_RELEASE.equals(uri.toString())) {
+                    return null;
+                }
                 String scheme = uri.getScheme();
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
                     Log.w(TAG, "Blocked unexpected network subresource: " + uri);
@@ -346,7 +353,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // 文件选择：Photo Picker（多选最多 100 张；单选时单选）；不可用时回退系统文档选择器。
+    // 文件选择：系统文档选择器提供逐项授权，不可用时回退只读 Photo Picker。
     // 全部走 Activity Result API，不申请相册/存储权限。
     // ---------------------------------------------------------------------------------------------
 
@@ -398,6 +405,7 @@ public class MainActivity extends ComponentActivity {
         if (pendingFileCallback != null) {
             deliverFileResult(null);
         }
+        importSources.clear();
         pendingFileCallback = callback;
 
         boolean multiple = params != null
@@ -405,18 +413,15 @@ public class MainActivity extends ComponentActivity {
         String[] acceptTypes = params != null ? params.getAcceptTypes() : null;
         List<String> mimeTypes = normalizeMimeTypes(acceptTypes);
 
-        // 只选图片（accept=image/*）或未限定类型时优先使用 Android Photo Picker；
-        // 需要非图片类型（如 PDF）时直接用系统文档选择器，以免限制可选文件。
-        boolean photoEligible = true;
-        for (String mime : mimeTypes) {
-            if (!mime.startsWith("image/")) {
-                photoEligible = false;
-                break;
+        // ACTION_OPEN_DOCUMENT grants access to the selected documents only.
+        String[] types = mimeTypes.isEmpty() ? new String[]{"*/*"} : mimeTypes.toArray(new String[0]);
+        try {
+            if (multiple) {
+                openMultipleDocumentsLauncher.launch(types);
+            } else {
+                openDocumentLauncher.launch(types);
             }
-        }
-
-        boolean photoLaunched = false;
-        if (photoEligible && ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)) {
+        } catch (RuntimeException unavailable) {
             try {
                 PickVisualMediaRequest request = new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
@@ -426,27 +431,9 @@ public class MainActivity extends ComponentActivity {
                 } else {
                     pickSingleLauncher.launch(request);
                 }
-                photoLaunched = true;
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Photo Picker launch failed; falling back to document picker.", e);
-            }
-        }
-
-        if (!photoLaunched) {
-            // 设备没有 Photo Picker（或 Photo Picker 启动失败）时，回退到系统文档选择器。
-            // 未限定 accept 时用 */* 让用户可任选文件；否则按页面给出的 MIME 过滤。
-            String[] documentMimeTypes = mimeTypes.isEmpty()
-                    ? new String[]{"*/*"}
-                    : mimeTypes.toArray(new String[0]);
-            try {
-                if (multiple) {
-                    openMultipleDocumentsLauncher.launch(documentMimeTypes);
-                } else {
-                    openDocumentLauncher.launch(documentMimeTypes);
-                }
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Document picker launch failed.", e);
+            } catch (RuntimeException failure) {
                 deliverFileResult(null);
+                Toast.makeText(this, "无法打开系统选图器", Toast.LENGTH_SHORT).show();
             }
         }
         return true;
@@ -515,8 +502,10 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         try {
+            importSources.remember(this, uris);
             callback.onReceiveValue(uris != null && uris.length > 0 ? uris : null);
         } catch (RuntimeException e) {
+            importSources.clear();
             Log.w(TAG, "File chooser callback failed.", e);
         }
     }
@@ -626,6 +615,23 @@ public class MainActivity extends ComponentActivity {
                 } catch (RuntimeException e) {
                     Log.d(TAG, "haptic feedback ignored.", e);
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public String importBatch() {
+            return importSources.batch();
+        }
+
+        // The page sends selection indexes and digests, never paths or URIs.
+        @JavascriptInterface
+        public void finishImport(String batch, String saved) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || webView == null) return;
+                importSources.finish(MainActivity.this, batch, saved, (id, count) -> {
+                    if (webView == null || isFinishing() || isDestroyed()) return;
+                    webView.evaluateJavascript("window.__importResult?.(" + id + "," + count + ")", null);
+                });
             });
         }
 
@@ -770,6 +776,7 @@ public class MainActivity extends ComponentActivity {
             view.setWebChromeClient(null);
             view.destroy();
         }
+        importSources.close();
         super.onDestroy();
     }
 }

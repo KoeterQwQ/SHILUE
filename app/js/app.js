@@ -15,7 +15,9 @@ import {
   prefersReducedMotion,
 } from './util.js';
 
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '2.0';
+const PROJECT_URL = 'https://github.com/KoeterQwQ/SHILUE';
+const RELEASE_API = 'https://api.github.com/repos/KoeterQwQ/SHILUE/releases/latest';
 const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
 const BOOK_COLORS = [
   { hex: '#D2F26B', name: '青柠' },
@@ -62,6 +64,7 @@ const state = {
   theme: root.dataset.theme === 'dark' ? 'dark' : 'light',
   osReduce: reducedMotionQuery.matches,
   reducePref: readBoolean('shilue:reduce'),
+  deleteSources: readBoolean('shilue:deleteSources'),
   pendingBookId: null,
   importing: false,
   seedingDemo: false,
@@ -919,6 +922,63 @@ function settingRow({ action, iconName, title, subtitle, trailing = '', attrs = 
   </button>`;
 }
 
+function openProject(path = '') {
+  const url = PROJECT_URL + path;
+  if (window.ShilueNative?.openExternal) window.ShilueNative.openExternal(url);
+  else window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function versionParts(tag) {
+  const match = /^v?(\d{1,8})\.(\d{1,8})(?:\.(\d{1,8}))?$/.exec(tag);
+  if (!match) throw new Error('版本号无法识别');
+  return [Number(match[1]), Number(match[2]), Number(match[3] || 0)];
+}
+
+async function checkUpdates(button) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  const text = button.querySelector('strong');
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  text.textContent = '正在检查…';
+  try {
+    const response = await fetch(RELEASE_API, {
+      signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+      redirect: 'error', cache: 'no-store',
+    });
+    if (!response.ok) throw new Error('无法获取版本');
+    const release = await response.json();
+    if (release.draft || release.prerelease || typeof release.tag_name !== 'string') throw new Error('版本不可用');
+    const remote = versionParts(release.tag_name);
+    const current = versionParts(APP_VERSION);
+    const diff = remote.findIndex((value, i) => value !== current[i]);
+    if (!button.isConnected || state.view !== 'settings' || layers.length) return;
+    if (diff === -1 || remote[diff] < current[diff]) {
+      showToast(`已是最新版本 · v${APP_VERSION}`);
+      return;
+    }
+    openConfirm({
+      title: '发现新版本 ' + release.tag_name,
+      body: `当前版本为 v${APP_VERSION}，前往 GitHub 查看更新内容并下载安装包。`,
+      confirmLabel: '查看新版', cancelLabel: '稍后', tone: 'normal',
+      onConfirm: () => openProject('/releases/tag/' + release.tag_name),
+    });
+  } catch {
+    if (button.isConnected && state.view === 'settings' && !layers.length) {
+      openConfirm({
+        title: '暂时无法检查更新', body: '请稍后重试，或直接前往 GitHub 查看最新版本。',
+        confirmLabel: '查看发布页', cancelLabel: '关闭', tone: 'normal',
+        onConfirm: () => openProject('/releases/latest'),
+      });
+    }
+  } finally {
+    clearTimeout(timer);
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    text.textContent = '检查更新';
+  }
+}
+
 function renderSettings() {
   const books = state.books.length;
   const images = state.images.length;
@@ -959,6 +1019,12 @@ function renderSettings() {
       <section class="settings-group rise" style="--i:2" aria-labelledby="settings-data">
         <h2 class="group-title" id="settings-data">数据管理</h2>
         <div class="setting-card">
+          ${settingRow({
+            action: 'toggle-delete-sources', iconName: 'folder',
+            title: '导入后删除相册原图', subtitle: '开启后默认勾选，删除前会确认',
+            attrs: 'role="switch" aria-checked="' + String(state.deleteSources) + '"',
+            trailing: `<span class="switch ${state.deleteSources ? 'is-on' : ''}" aria-hidden="true"><span class="switch__thumb"></span></span>`,
+          })}
           ${demo
             ? settingRow({ action: 'remove-demo', iconName: 'images', title: '移除示例攻略册', trailing: icon('chevron-right', 'setting-row__arrow') })
             : settingRow({ action: 'seed-demo', iconName: 'images', title: '载入示例攻略册', trailing: icon('chevron-right', 'setting-row__arrow') })}
@@ -967,7 +1033,16 @@ function renderSettings() {
         <p class="data-note">${icon('info')}<span>卸载应用或清除数据会删除所有收藏。</span></p>
       </section>
 
-      <footer class="settings-foot">拾略 v${APP_VERSION}</footer>
+      <section class="settings-group rise" style="--i:3" aria-labelledby="settings-about">
+        <h2 class="group-title" id="settings-about">关于拾略</h2>
+        <div class="setting-card">
+          ${settingRow({ action: 'project-link', iconName: 'external', title: '项目链接',
+            trailing: '<span class="setting-value">GitHub</span>' + icon('arrow-up-right', 'setting-row__arrow') })}
+          ${settingRow({ action: 'check-updates', iconName: 'update', title: '检查更新',
+            trailing: `<span class="setting-value">v${APP_VERSION}</span>` + icon('chevron-right', 'setting-row__arrow') })}
+        </div>
+      </section>
+      <footer class="settings-foot">由 <strong>Kurovsky</strong> 开发</footer>
     </main>`;
 }
 
@@ -2560,11 +2635,47 @@ function updateImportProgress(layer, processed, total, detail = '') {
   if (label) label.textContent = detail || `${Math.min(total, processed + 1)} / ${total}`;
 }
 
+function releaseImportBatch(batch) {
+  if (!batch) return;
+  try { window.ShilueNative.finishImport(batch, ''); } catch { /* no deletion requested */ }
+}
+
+// Re-read each committed copy rather than hashing the temporary picker file.
+// The native side only accepts indexes into this exact, single-use selection.
+async function confirmSourceRemoval(batch, metas, indexes, hint) {
+  const saved = [];
+  for (let i = 0; i < metas.length; i++) {
+    const meta = metas[i];
+    hint.textContent = `核对已保存的副本 · ${i + 1} / ${metas.length}`;
+    const blob = await db.getOriginal(meta.id);
+    if (!blob || !blob.size || blob.size !== meta.size) throw new Error('原图副本不可用');
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+    saved.push([indexes[i], hash]);
+  }
+  hint.textContent = '正在核对相册原图，请稍候…';
+  return new Promise((resolve, reject) => {
+    window.__importResult = (id, deleted) => {
+      if (String(id) !== batch) return;
+      delete window.__importResult;
+      resolve(deleted);
+    };
+    try {
+      window.ShilueNative.finishImport(batch, JSON.stringify(saved));
+    } catch (error) {
+      delete window.__importResult;
+      reject(error);
+    }
+  });
+}
+
 async function startImport(files, bookId) {
   const book = bookById(bookId);
   if (!book || state.importing) return;
-  const candidates = files.filter(isProbablyImage);
+  let batch = window.ShilueNative?.importBatch?.() || '';
+  const candidates = files.map((file, index) => ({ file, index })).filter(item => isProbablyImage(item.file));
   if (!candidates.length) {
+    releaseImportBatch(batch);
     showToast('没有可导入的图片');
     return;
   }
@@ -2581,10 +2692,11 @@ async function startImport(files, bookId) {
     progressLayer.beforeClose = () => !state.importing;
     await nextFrame();
     const accepted = [];
+    const sourceIndexes = [];
     const takenNames = new Set(firstBefore.map((image) => image.name));
     const baseTime = Date.now();
     for (let index = 0; index < candidates.length; index += 1) {
-      const file = candidates[index];
+      const { file, index: sourceIndex } = candidates[index];
       updateImportProgress(progressLayer, index, candidates.length, `${index + 1} / ${candidates.length} · ${file.name || '图片'}`);
       if (!file || !file.size || file.size > MAX_IMPORT_BYTES) {
         skipped += 1;
@@ -2631,6 +2743,7 @@ async function startImport(files, bookId) {
           break;
         }
         accepted.push(meta);
+        sourceIndexes.push(sourceIndex);
       } catch (error) {
         skipped += 1;
       } finally {
@@ -2648,7 +2761,8 @@ async function startImport(files, bookId) {
     state.importing = false;
     await closeLayer(progressLayer);
     progressLayer = null;
-    openImportNaming(accepted, skipped);
+    openImportNaming(accepted, skipped, batch, sourceIndexes);
+    batch = '';
     if (storageError) showToast('部分图片未保存，请检查本机剩余空间');
   } catch (error) {
     console.error(error);
@@ -2657,12 +2771,16 @@ async function startImport(files, bookId) {
       try { await closeLayer(progressLayer); } catch (closeError) { /* noop */ }
     }
     showToast('导入失败，请重试');
+  } finally {
+    releaseImportBatch(batch);
   }
 }
 
-function openImportNaming(metas, skippedCount) {
+function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
   if (!metas.length) return;
   const ids = new Set(metas.map((meta) => meta.id));
+  const canRemove = Boolean(batch && window.crypto?.subtle && window.ShilueNative?.finishImport);
+  let cleanupMessage = '';
   const layer = openLayer({
     kind: 'sheet',
     ariaLabel: '命名图片',
@@ -2681,6 +2799,10 @@ function openImportNaming(metas, skippedCount) {
             <span class="import-row__field"><input class="input input--compact" type="text" maxlength="60" value="${esc(meta.name)}" data-import-name="${esc(meta.id)}" autocomplete="off" enterkeyhint="done" aria-label="第 ${index + 1} 张图片的名称"></span>
           </label>`).join('')}
         </div>
+        <label class="import-cleanup">
+          <input type="checkbox" id="delete-sources" ${canRemove ? (state.deleteSources ? 'checked' : '') : 'disabled'}>
+          <span>删除相册中的原图<small>${canRemove ? '仅处理已保存的图片，点「完成」后确认' : '当前来源只支持导入，原图会保留'}</small></span>
+        </label>
         <div class="sheet__actions import-actions">
           <span class="form-hint" id="import-form-hint" role="alert"></span>
           <button type="button" class="btn btn--soft" data-layer-close>跳过</button>
@@ -2689,6 +2811,7 @@ function openImportNaming(metas, skippedCount) {
       </form>
     </section>`,
     onClosed() {
+      releaseImportBatch(batch);
       state.justAdded = new Set(ids);
       if (state.view === 'book' && state.bookId) {
         const firstIndex = bookImages(state.bookId).findIndex((image) => ids.has(image.id));
@@ -2700,16 +2823,21 @@ function openImportNaming(metas, skippedCount) {
       }, 1500);
       if (state.view === 'book' && state.bookId) {
         const count = metas.length;
-        showToast(skippedCount ? `已添加 ${count} 张，跳过 ${skippedCount} 个文件` : `已添加 ${count} 张攻略图`);
+        const summary = skippedCount ? `已添加 ${count} 张，跳过 ${skippedCount} 个文件` : `已添加 ${count} 张攻略图`;
+        showToast(cleanupMessage || summary);
       }
     },
-    setup(dialog) {
+    setup(dialog, currentLayer) {
       const form = dialog.querySelector('#import-names-form');
       const submit = dialog.querySelector('#import-save-names');
+      const checkbox = form.querySelector('#delete-sources');
+      const hint = form.querySelector('#import-form-hint');
+      currentLayer.beforeClose = () => !submit.disabled;
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (submit.disabled) return;
-        submit.disabled = true;
+        if (submit.disabled || layer.closing) return;
+        const remove = canRemove && checkbox.checked;
+        for (const control of form.elements) control.disabled = true;
         const patches = [];
         dialog.querySelectorAll('[data-import-name]').forEach((input) => {
           const id = input.dataset.importName;
@@ -2721,14 +2849,26 @@ function openImportNaming(metas, skippedCount) {
           await db.patchImages(patches);
           const byId = new Map(patches.map((patch) => [patch.id, patch]));
           state.images = state.images.map((image) => (byId.has(image.id) ? { ...image, ...byId.get(image.id) } : image));
-          haptic();
-          await closeLayer(layer);
         } catch (failure) {
           console.error(failure);
-          submit.disabled = false;
-          const hint = dialog.querySelector('#import-form-hint');
-          if (hint) hint.textContent = '保存失败，请重试';
+          for (const control of form.elements) control.disabled = false;
+          checkbox.disabled = !canRemove;
+          hint.textContent = '保存失败，请重试';
+          return;
         }
+        if (remove) {
+          try {
+            const deleted = await confirmSourceRemoval(batch, metas, sourceIndexes, hint);
+            cleanupMessage = deleted < 0 ? '已导入，原图已保留'
+              : deleted === 0 ? '已导入，来源不支持删除或原图已变化'
+              : `已导入 ${metas.length} 张，删除了 ${deleted} 张相册原图`;
+          } catch {
+            cleanupMessage = '已导入，无法核对副本，已保留原图';
+          }
+        }
+        haptic();
+        layer.beforeClose = null;
+        await closeLayer(layer);
       });
     },
   });
@@ -4190,6 +4330,19 @@ async function handleAction(action, target, event) {
     case 'toggle-reduce':
       toggleReducePreference();
       break;
+    case 'toggle-delete-sources':
+      state.deleteSources = !state.deleteSources;
+      writePreference('shilue:deleteSources', String(state.deleteSources));
+      target.setAttribute('aria-checked', String(state.deleteSources));
+      target.querySelector('.switch').classList.toggle('is-on', state.deleteSources);
+      haptic();
+      break;
+    case 'project-link':
+      openProject();
+      break;
+    case 'check-updates':
+      await checkUpdates(target);
+      break;
     case 'seed-demo':
       await seedDemoFromUI();
       break;
@@ -4514,8 +4667,8 @@ window.__handleBack = function handleBack() {
   return false;
 };
 
-const INTRO_DURATION_MS = 1300;
-const INTRO_FADE_MS = 180;
+const INTRO_DURATION_MS = 800;
+const INTRO_FADE_MS = 140;
 
 // Run the entire timeline in parallel with IndexedDB, including the fade.
 async function playIntro(boot) {
@@ -4528,14 +4681,14 @@ async function playIntro(boot) {
   }
   const easing = 'cubic-bezier(.2,.8,.2,1)';
   const fadeAt = INTRO_DURATION_MS - INTRO_FADE_MS;
-  const brandDelay = 180;
+  const brandDelay = 100;
   const icon = boot.querySelector('.boot__icon');
   const brand = boot.querySelector('.boot__brand');
   icon.animate([
     { transform: 'scale(.92) rotate(-6deg)' },
     { transform: 'scale(1.04) rotate(2deg)', offset: .65 },
     { transform: 'none' },
-  ], { duration: 720, easing });
+  ], { duration: 480, easing });
   brand.animate([
     { opacity: 0, transform: 'translateY(16px)' },
     { opacity: 1, transform: 'none', offset: .7 },

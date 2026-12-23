@@ -1661,6 +1661,9 @@ html[data-theme="dark"] .empty-title span::after { background: #7c3746; }
 .setting-row__text { display: grid; gap: 4px; flex: 1; }
 .setting-row__text strong { font-size: 16px; font-weight: 500; }
 .setting-row__text small { font-size: 12px; color: var(--ink-muted); }
+.setting-value { color: var(--ink-muted); font-size: 14px; }
+.setting-row[aria-busy="true"] .setting-row__icon .icon { animation: update-spin .85s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
 .setting-row__arrow { color: var(--ink-muted); width: 20px; height: 20px; }
 .setting-row--danger { color: var(--danger); }
 .setting-row:disabled .switch { opacity: .6; }
@@ -1696,7 +1699,8 @@ html[data-theme="dark"] .empty-title span::after { background: #7c3746; }
   color: var(--ink-muted);
 }
 .data-note .icon { width: 16px; height: 16px; margin-top: 2px; }
-.settings-foot { text-align: center; margin-top: 32px; font-size: 12px; color: var(--ink-muted); }
+.settings-foot { text-align: center; margin-top: 24px; font-size: 13px; color: var(--ink-muted); }
+.settings-foot strong { font-weight: 600; color: var(--ink); }
 
 @media (max-width: 370px) {
   .home-main, .settings-main, .images-main, .topbar, .page-head { padding-inline: 16px; }
@@ -2373,6 +2377,29 @@ html[data-theme="dark"] .import-progress > span {
   font-size: 10px;
   line-height: 1.4;
   color: var(--ink-muted);
+}
+
+.import-cleanup {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.import-cleanup input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--primary-ink); }
+.import-cleanup small { display: block; margin-top: 3px; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+.import-cleanup:has(:checked) { background: var(--tint); color: var(--on-tint); }
+.import-cleanup:has(:disabled) { color: var(--ink-muted); }
+.import-actions .form-hint:empty { display: none; }
+@media (max-height: 550px) {
+  .import-cleanup { margin-top: 6px; padding-block: 8px; }
+  .import-cleanup small { display: none; }
 }
 
 .import-actions {

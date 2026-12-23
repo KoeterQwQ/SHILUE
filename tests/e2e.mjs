@@ -205,7 +205,7 @@ try {
   let state = await getState(page);
   assert.equal(state.view, 'home');
   assert.equal(state.books.length, 0);
-  assert.equal(await page.evaluate(() => window.__shilue.version), '1.9.2');
+  assert.equal(await page.evaluate(() => window.__shilue.version), '2.0');
   assert.equal(await page.locator('.empty-home').count(), 1);
   assert.equal(await page.locator('.hero-art').count(), 1);
   assert.equal((await page.locator('.empty-title').innerText()).replace(/\s+/g, ''), '好攻略，不再走散。');
@@ -682,7 +682,8 @@ try {
   assert.equal(await page.locator('.vault-card').count(), 1);
   assert.equal(await page.locator('.promise-card').count(), 0, '设置页不再保留三行长承诺说明');
   assert.equal(await page.locator('.data-note').count(), 1);
-  assert.ok((await page.locator('.settings-foot').innerText()).includes('v1.9.2'));
+  assert.ok((await page.locator('[data-action="check-updates"]').innerText()).includes('v2.0'));
+  assert.ok((await page.locator('.settings-foot').innerText()).includes('Kurovsky'));
   const settingsAlignmentSelectors = ['#screen .page-head', '.settings-main', '.vault-card', '.settings-group', '.setting-row', '.settings-foot', '#dock'];
   const settingsLightRects = await layoutRects(page, settingsAlignmentSelectors);
   await auditPage(page, 'settings-light');

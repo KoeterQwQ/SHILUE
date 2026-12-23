@@ -479,10 +479,10 @@ try {
     timings[mode] = intro.length ? Math.round(end - intro[0][2]) : 0;
     if (mode === 'normal' || mode === 'slow') {
       assert.deepEqual(intro.map(([target, duration]) => [target, duration]),
-        [['boot__icon', 720], ['boot__brand', 940], ['boot__intro', 180]]);
+        [['boot__icon', 480], ['boot__brand', 560], ['boot__intro', 140]]);
       assert.equal(intro[1][3] + intro[1][1], intro[2][3], '应用名显现后接淡出');
-      assert.equal(intro[2][3] + intro[2][1], 1300, '开屏动效共 1.3 秒');
-      assert.ok(timings[mode] >= 1250 && timings[mode] < 1600);
+      assert.equal(intro[2][3] + intro[2][1], 800, '开屏动效共 0.8 秒');
+      assert.ok(timings[mode] >= 750 && timings[mode] < 1100);
       if (mode === 'slow') assert.ok(progress && end < books && ready >= books, '慢读取不延长开场，等待时只显示进度条');
     } else {
       assert.deepEqual(intro, []);
