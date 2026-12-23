@@ -6,9 +6,12 @@
         也要求 INTERNET 权限（缺少时 WebView 会直接报 net::ERR_CACHE_MISS，不会进入 shouldInterceptRequest）。
         页面资源全部由 MainActivity 的 shouldInterceptRequest + WebViewAssetLoader 在本地返回；
         手动检查更新仅访问 GitHub 最新版接口，其它外部子资源请求均被拒绝。
-        选图走 系统文档选择器 / Android Photo Picker（Activity Result API），不需要相册或存储权限。
+        Android 11 起在添加图片时申请相册读取权限。删除本机相册原图需由用户另行确认。
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <application
         android:allowBackup="false"
@@ -20,6 +23,10 @@
         android:theme="@style/Theme.Shilue"
         android:usesCleartextTraffic="false">
 
+        <activity
+            android:name=".AlbumActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"

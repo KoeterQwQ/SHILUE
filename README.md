@@ -7,13 +7,13 @@
 <p align="center">把游戏攻略、旅行路线和食谱截图收进一本本图册，离线也能翻。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0.1/Shilue-v2.0.1-debug.apk">下载 Android APK · v2.0.1</a></strong>
+  <strong><a href="https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0.2/Shilue-v2.0.2-debug.apk">下载 Android APK · v2.0.2</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/releases">所有版本</a>
   &nbsp; · &nbsp; <a href="CHANGELOG.md">更新日志</a>
   &nbsp; · &nbsp; <a href="https://github.com/KoeterQwQ/SHILUE/issues">反馈问题</a>
 </p>
 
-<p align="center">Android 8.0 及以上 · 8.47 MiB · 无需账号</p>
+<p align="center">Android 8.0 及以上 · 8.48 MiB · 无需账号</p>
 
 ![拾略的书架、攻略册详情与深色模式图片页，展示内置示例](docs/images/overview.png)
 
@@ -36,11 +36,13 @@
 
 ## 导入后要不要保留相册原图？
 
-默认保留。想清理相册时，在「已保存」面板勾选「删除相册中的原图」，点「完成」，再确认删除。点「跳过」、返回或取消确认都会保留原图。如果选图器只提供读取权限，拾略会提示你从系统文件中重新选择本机原图。只有内容与本次导入副本一致且经过确认的文件才会被删除。
+默认保留。想清理相册时，在「已保存」面板勾选「删除相册中的原图」，点「完成」，再确认删除。点「跳过」、返回或取消确认都会保留原图。只有内容与本次导入副本一致且经过确认的文件才会被删除。
+
+Android 11 及以上可以直接从拾略的选图页导入本机照片。多张图片合并为一次系统删除确认，无需重选。确认后原图将永久删除，不进入回收站。只读来源仍可导入，原图保留。
 
 在 **我的 → 数据管理 → 导入后删除相册原图** 可以更改默认勾选状态。即使开启，每次导入也可以取消勾选。
 
-![拾略 v2.0.1 的书架、单次导入选项和关于拾略](docs/images/import-v2.png)
+![拾略 v2.0.2 的书架、单次导入选项和关于拾略](docs/images/import-v2.png)
 
 ## 整理与查找
 
@@ -57,7 +59,7 @@
 
 在 **我的 → 关于拾略 → 检查更新** 查看是否有新版本，也可以从 [GitHub Releases](https://github.com/KoeterQwQ/SHILUE/releases/latest) 的 **Assets** 下载以 `.apk` 结尾的文件。仓库提供的是调试签名构建，`Source code` 压缩包用于开发。
 
-已安装本仓库的 v1.7.3、v1.9.1、v1.9.2 或 v2.0 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
+已安装本仓库的 v1.7.3、v1.9.1、v1.9.2、v2.0 或 v2.0.1 时，直接打开新 APK 覆盖安装。如果系统提示签名不一致，请保留旧版并核对安装包来源。
 
 > [!IMPORTANT]
 > 导入成功后，拾略会在应用内保存独立副本。删除相册里的源图不会移除这份副本。**卸载拾略或清除应用数据会删除收藏。** 目前没有云同步和整库导出功能，请为重要原图另留备份。
@@ -65,17 +67,17 @@
 <details>
 <summary>校验下载的 APK</summary>
 
-下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0.1/Shilue-v2.0.1-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
+下载与 APK 同名的 [SHA-256 校验文件](https://github.com/KoeterQwQ/SHILUE/releases/download/v2.0.2/Shilue-v2.0.2-debug.apk.sha256)。在下载目录中运行下列命令，将结果与文件中的第一列逐位比对。
 
 ```powershell
-Get-FileHash .\Shilue-v2.0.1-debug.apk -Algorithm SHA256
+Get-FileHash .\Shilue-v2.0.2-debug.apk -Algorithm SHA256
 ```
 
 </details>
 
 ## 数据与权限
 
-- 图片由 Android 系统选择器导入，拾略不扫描整个相册。每次最多选择 100 张，实际数量受系统限制，单张上限 40 MiB。
+- Android 8 至 10 使用系统文件选择器。Android 11 及以上首次添加图片时申请相册读取权限，仅列出授权范围内的图片。拒绝授权后仍可从文件导入。每次最多选择 100 张，单张上限 40 MiB。
 - 图片和备注保存在本机的 IndexedDB 中。导入副本和缩略图会占用额外空间。
 - 界面资源随 APK 安装。点「检查更新」时才会请求 GitHub 的最新发布信息，不发送照片或备注。项目链接和备注中的网页用系统浏览器打开。
 

@@ -21,7 +21,7 @@ try {
   p.setDefaultTimeout(7000);
   const errors = [];
   p.on('pageerror', error => errors.push(error.message));
-  let release = 'v2.0.1';
+  let release = 'v2.0.2';
   const checks = [];
   await p.route(api, route => {
     checks.push(route.request().method());
@@ -160,8 +160,14 @@ try {
   await p.evaluate(() => { window.batch = '9'; window.deleted = 1; });
   await pick([files[0], files[2]]);
   await finish();
-  assert.match(await p.locator('.toast__text').innerText(), /删除了 1 张/);
+  assert.match(await p.locator('.toast__text').innerText(), /删除了 1 张原图，其余 1 张已保留/);
   assert.equal(await p.evaluate(() => window.requests.length), 1);
+  await p.evaluate(() => { window.batch = '10'; window.deleted = 0; });
+  await pick([files[0]]);
+  await finish();
+  assert.match(await p.locator('.toast__text').innerText(), /已保留原图/);
+  assert.equal(await p.evaluate(() => window.requests.length), 2);
+  await p.evaluate(() => { window.batch = '11'; });
   await pick([files[0]]);
   await p.evaluate(async () => {
     const db = await import('./js/db.js');
@@ -169,7 +175,7 @@ try {
   });
   await finish();
   assert.match(await p.locator('.toast__text').innerText(), /无法核对/);
-  assert.equal(await p.evaluate(() => window.requests.length), 1);
+  assert.equal(await p.evaluate(() => window.requests.length), 2);
   assert.deepEqual(errors, []);
   console.log('PASS 部分删除反馈，副本缺失时不发出删除请求');
 } catch (error) {

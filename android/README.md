@@ -71,6 +71,7 @@ pwsh -NoProfile -File scripts/android/build.ps1 -Offline
 | 文件 | 职责 |
 | --- | --- |
 | [MainActivity.java](app/src/main/java/com/shilue/app/MainActivity.java) | 本地资源加载、选图、系统栏、安全区、返回键与外部链接 |
+| [AlbumActivity.java](app/src/main/java/com/shilue/app/AlbumActivity.java) 和 [AlbumGrid.java](app/src/main/java/com/shilue/app/AlbumGrid.java) | 相册读取授权、相册筛选、缩略图和有序多选 |
 | [app/js/app.js](../app/js/app.js) | 导航、导入、搜索、看图和撤销 |
 | [app/js/db.js](../app/js/db.js) | IndexedDB 数据仓库与事务 |
 | [app/styles.css](../app/styles.css) | 主题、排版和动效 |
@@ -81,5 +82,6 @@ pwsh -NoProfile -File scripts/android/build.ps1 -Offline
 
 - `WebViewAssetLoader` 把 `https://appassets.androidplatform.net/assets/` 映射到 APK 内资源。外部网页交给系统浏览器，检查更新时仅放行对本项目 GitHub Releases 最新版接口的 GET 请求。
 - `window.ShilueNative` 提供主题、系统栏、触觉反馈和打开外部链接的接口。原生层通过 `__setNativeInsets` 更新安全区，通过 `__handleBack` 让网页先处理弹层和返回操作。
-- 选图优先使用 Android 系统文档选择器，无法启动时回退到只读照片选择器。导入时将原始字节复制为独立 Blob。浏览器预览没有安卓授权，只能保留原图。
-- [ImportSources](app/src/main/java/com/shilue/app/ImportSources.java) 仅在内存中管理本次选择的本地文档 URI。页面只能提交批次号、选中序号和已保存副本的摘要。原生层用 [SourceDigest](app/src/main/java/com/shilue/app/SourceDigest.java) 逐项核对。可删除的本地文档在确认后再次比对，再调用 `DocumentsContract.deleteDocument`。Android 11 及以上的媒体库图片通过 `MediaStore.createDeleteRequest` 请系统确认。只读选择器返回的地址不会被推算成其他路径，可按提示重新选取本地文件并逐一匹配副本。
+- Android 11 及以上首次添加图片时申请相册读取权限。Android 11 和 12 使用 `READ_EXTERNAL_STORAGE`，Android 13 起使用 `READ_MEDIA_IMAGES`，Android 14 起同时请求 `READ_MEDIA_VISUAL_USER_SELECTED`，支持仅访问部分照片。用户可在「管理可见照片」中调整授权范围。每次返回选图页都会重新查询可见图片。
+- Android 8 至 10 或选择「从文件导入」时使用系统文档选择器。浏览器和只读来源可以导入，原图保留。
+- [ImportSources](app/src/main/java/com/shilue/app/ImportSources.java) 在内存中记录本次选择的 URI。页面只提交一次性批次号、序号和已保存副本的摘要。原生层用 [SourceDigest](app/src/main/java/com/shilue/app/SourceDigest.java) 逐项核对。相册图片合并为一次 `MediaStore.createDeleteRequest` 请求，交给系统确认并永久删除。可删除的本地文档经用户确认后再校验一次，才调用 `DocumentsContract.deleteDocument`。同一次导入最多弹出一个删除确认框，不再要求重选，也不根据文件名推算原图路径。

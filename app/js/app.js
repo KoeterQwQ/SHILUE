@@ -15,7 +15,7 @@ import {
   prefersReducedMotion,
 } from './util.js';
 
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const PROJECT_URL = 'https://github.com/KoeterQwQ/SHILUE';
 const RELEASE_API = 'https://api.github.com/repos/KoeterQwQ/SHILUE/releases/latest';
 const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
@@ -2803,7 +2803,7 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
         <button type="button" class="import-cleanup" id="delete-sources" role="checkbox"
           aria-checked="${remove}" aria-labelledby="cleanup-title" aria-describedby="cleanup-note" ${canRemove ? '' : 'disabled'}>
           <span class="import-cleanup__box" aria-hidden="true">${icon('check')}</span>
-          <span><span id="cleanup-title">删除相册中的原图</span><small id="cleanup-note">${canRemove ? '仅处理已保存的图片，点「完成」后确认' : '当前来源只支持导入，原图会保留'}</small></span>
+          <span><span id="cleanup-title">删除相册中的原图</span><small id="cleanup-note">${canRemove ? '点「完成」后确认，删除后可能无法恢复' : '此来源仅支持导入，原图会保留'}</small></span>
         </button>
         <div class="sheet__actions import-actions">
           <span class="form-hint" id="import-form-hint" role="alert"></span>
@@ -2874,7 +2874,8 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
             const deleted = await confirmSourceRemoval(batch, metas, sourceIndexes, hint);
             batch = '';
             cleanupMessage = deleted < 0 ? '已导入，原图已保留'
-              : deleted === 0 ? '已导入，来源不支持删除或原图已变化'
+              : deleted === 0 ? '已导入，原图已变化或无权删除，已保留原图'
+              : deleted < metas.length ? `删除了 ${deleted} 张原图，其余 ${metas.length - deleted} 张已保留`
               : `已导入 ${metas.length} 张，删除了 ${deleted} 张相册原图`;
           } catch {
             cleanupMessage = '已导入，无法核对副本，已保留原图';

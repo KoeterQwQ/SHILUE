@@ -2,6 +2,14 @@
 
 [下载最新版](https://github.com/KoeterQwQ/SHILUE/releases/latest) · [返回首页](README.md)
 
+## [v2.0.2](https://github.com/KoeterQwQ/SHILUE/releases/tag/v2.0.2)
+
+- Android 11 及以上新增本机相册选图页，可按相册筛选。首次添加图片时申请读取权限，拒绝后仍能从文件导入。
+- 勾选「删除相册中的原图」并点「完成」后，拾略先核对已保存的副本，再请系统一次确认删除多张原图，无需重新选图。取消确认、只读或核对失败时保留原图。
+- 修复选图页右侧快速滚动条拦截点击的问题。改用自动淡出的细滚动条，保留上下滑动。
+
+[对比 v2.0.1 与 v2.0.2 的源码](https://github.com/KoeterQwQ/SHILUE/compare/v2.0.1...v2.0.2)
+
 ## [v2.0.1](https://github.com/KoeterQwQ/SHILUE/releases/tag/v2.0.1)
 
 - 修复导入攻略图时点「删除相册中的原图」没有反应的问题。点方框、文字或整行都可以切换，编辑图片名称时也能操作。

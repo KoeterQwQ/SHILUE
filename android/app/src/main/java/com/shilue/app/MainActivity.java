@@ -78,7 +78,7 @@ public class MainActivity extends ComponentActivity {
     private static final String START_URL = ASSET_BASE_URL + "index.html";
 
     /** 页面 file input 最多回传 100 个 Uri。 */
-    private static final int MAX_PICK_ITEMS = 100;
+    static final int MAX_PICK_ITEMS = 100;
 
     /** 等待 window.__handleBack() 回值的上限；超时按“未处理”结束 Activity。 */
     private static final long BACK_JS_TIMEOUT_MS = 1500L;
@@ -102,6 +102,7 @@ public class MainActivity extends ComponentActivity {
     @Nullable
     private ValueCallback<Uri[]> pendingFileCallback;
 
+    private ActivityResultLauncher<Intent> albumLauncher;
     private ActivityResultLauncher<PickVisualMediaRequest> pickSingleLauncher;
     private ActivityResultLauncher<PickVisualMediaRequest> pickMultipleLauncher;
     private ActivityResultLauncher<String[]> openDocumentLauncher;
@@ -354,11 +355,22 @@ public class MainActivity extends ComponentActivity {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // 文件选择：系统文档选择器提供逐项授权，不可用时回退只读 Photo Picker。
-    // 全部走 Activity Result API，不申请相册/存储权限。
+    // 本机相册保留 MediaStore 原始 URI，未授权时也可用系统文件选择器导入。
     // ---------------------------------------------------------------------------------------------
 
+    @SuppressWarnings("deprecation")
     private void registerFileChooserLaunchers() {
+        albumLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(), reply -> {
+                    if (pendingFileCallback == null) return;
+                    if (reply.getResultCode() == AlbumActivity.OPEN_FILES) {
+                        launchDocuments(true, new String[]{"image/*"});
+                    } else if (reply.getResultCode() == RESULT_OK && reply.getData() != null) {
+                        deliverPickedUris(reply.getData().getParcelableArrayListExtra(AlbumActivity.PHOTOS));
+                    } else {
+                        deliverFileResult(null);
+                    }
+                });
         pickSingleLauncher = registerForActivityResult(
                 new ActivityResultContracts.PickVisualMedia(),
                 uri -> deliverFileResult(uri == null ? null : new Uri[]{uri}));
@@ -414,8 +426,21 @@ public class MainActivity extends ComponentActivity {
         String[] acceptTypes = params != null ? params.getAcceptTypes() : null;
         List<String> mimeTypes = normalizeMimeTypes(acceptTypes);
 
-        // ACTION_OPEN_DOCUMENT grants access to the selected documents only.
+        // Some WebViews omit acceptTypes for the same multiple-image input.
+        if (Build.VERSION.SDK_INT >= 30 && multiple && (mimeTypes.isEmpty() || mimeTypes.contains("image/*"))) {
+            try {
+                albumLauncher.launch(new Intent(this, AlbumActivity.class).putExtra("dark", appDarkTheme));
+                return true;
+            } catch (RuntimeException unavailable) {
+                Log.w(TAG, "Album unavailable, using document picker.", unavailable);
+            }
+        }
         String[] types = mimeTypes.isEmpty() ? new String[]{"*/*"} : mimeTypes.toArray(new String[0]);
+        launchDocuments(multiple, types);
+        return true;
+    }
+
+    private void launchDocuments(boolean multiple, String[] types) {
         try {
             if (multiple) {
                 openMultipleDocumentsLauncher.launch(types);
@@ -437,7 +462,6 @@ public class MainActivity extends ComponentActivity {
                 Toast.makeText(this, "无法打开系统选图器", Toast.LENGTH_SHORT).show();
             }
         }
-        return true;
     }
 
     /**

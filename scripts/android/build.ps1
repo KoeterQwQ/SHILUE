@@ -10,7 +10,7 @@
     可用 -JdkHome 或 JAVA_HOME 覆盖），不下载 JDK。
   * 网页资源：项目根 app/ 有 index.html 时直接作为 assets 源目录打包；否则用 android/app/placeholder-assets 占位。
     （由 android/app/build.gradle 判断；本脚本再次校验 APK 内 assets 与源目录逐文件 SHA256 一致。）
-  * 输出：dist/拾略-v2.0.1-debug.apk（+ .sha256、build-info.txt）。
+  * 输出：dist/拾略-v2.0.2-debug.apk（+ .sha256、build-info.txt）。
   * 校验：aapt2 dump badging、apksigner verify、zipalign -c、APK 内 assets 与源目录逐文件比对。
     （旧 aapt.exe 打不开含中文的路径，因此用 build-tools 34 自带的 aapt2。）
   * 若 .tooling 工具链缺失，会自动调用 scripts/android/setup-toolchain.ps1（仅写入 .tooling/）。
@@ -59,7 +59,7 @@ $androidUserHome = Join-Path $toolingDir 'android-user'
 $homeDir = Join-Path $toolingDir 'home'
 $tempDir = Join-Path $toolingDir 'tmp'
 $distDir = Join-Path $projectRoot 'dist'
-$apkName = '拾略-v2.0.1-debug.apk'
+$apkName = '拾略-v2.0.2-debug.apk'
 $apkOut = Join-Path $distDir $apkName
 
 foreach ($dir in @($gradleUserHome, $androidUserHome, $homeDir, $tempDir, $distDir)) {
@@ -227,7 +227,7 @@ if (-not $SkipVerify) {
         })
     foreach ($line in $badgeSummary) { Write-Host "  [aapt2] $line" }
 
-    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='18' versionName='2\.0\.1'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 18 / 2.0.1）'
+    Assert-True ($badging -match "(?m)^package: name='com\.shilue\.app' versionCode='20' versionName='2\.0\.2'") '包名/versionCode/versionName 不符（应为 com.shilue.app / 20 / 2.0.2）'
     Assert-True ($badging -match "(?m)^sdkVersion:'26'\r?$") 'minSdk 应为 26'
     Assert-True ($badging -match "(?m)^targetSdkVersion:'34'\r?$") 'targetSdk 应为 34'
     Assert-True ($badging -match "(?m)^application-label:'拾略'\r?$") '应用名应为「拾略」'
@@ -237,10 +237,13 @@ if (-not $SkipVerify) {
     # 权限：INTERNET 是 Android WebView 加载 https://appassets... 本地资源的硬性前提（缺少会 ERR_CACHE_MISS）；
     # 本应用在 shouldInterceptRequest 中本地返回 assets，只允许手动检查更新访问 GitHub 最新版接口。
     # androidx.core 还会在合并清单时自动加一个 signature 级自定义权限 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION。
-    # 不允许网络状态、相册、存储、相机等其它权限。
+    # 仅允许按系统版本读取照片，禁止申请存储写入或管理权限。
     $permissionLines = @($badging -split "`r?`n" | Where-Object { $_ -match '^uses-permission(?:-sdk-\d+)?:' })
     $allowedPermissions = @(
         "name='android.permission.INTERNET'",
+        "name='android.permission.READ_MEDIA_IMAGES'",
+        "name='android.permission.READ_MEDIA_VISUAL_USER_SELECTED'",
+        "name='android.permission.READ_EXTERNAL_STORAGE'",
         "name='com.shilue.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
     )
     $unexpectedPermissions = @($permissionLines | Where-Object {
@@ -249,10 +252,14 @@ if (-not $SkipVerify) {
         })
     Assert-True ($unexpectedPermissions.Count -eq 0) "APK 声明了预期之外的权限: $($unexpectedPermissions -join '; ')"
     Assert-True ($badging.Contains("android.permission.INTERNET")) '缺少 android.permission.INTERNET：WebView 加载本地 https assets 需要它，否则会出现 net::ERR_CACHE_MISS'
-    foreach ($forbidden in @('android.permission.ACCESS_NETWORK_STATE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED', 'android.permission.CAMERA')) {
+    foreach ($required in $allowedPermissions[1..3]) {
+        Assert-True ($badging.Contains($required)) "缺少相册权限 $required"
+    }
+    Assert-True ($badging -match "READ_EXTERNAL_STORAGE'.*maxSdkVersion[=:]'32'") '旧版存储读取权限仅允许到 API 32'
+    foreach ($forbidden in @('android.permission.ACCESS_NETWORK_STATE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.MANAGE_MEDIA', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.CAMERA')) {
         Assert-True (-not $badging.Contains($forbidden)) "不应声明 $forbidden"
     }
-    Write-Host "  [aapt2] 权限检查通过：仅 INTERNET（WebView 本地 https 资源所必需，仅放行 GitHub 最新版接口）+ 自动注入的 signature 级自卫权限；无网络状态 / 相册 / 存储 / 相机等权限（共 $($permissionLines.Count) 条）"
+    Write-Host "  [aapt2] 权限检查通过，仅网络、分版本读取图片及 AndroidX 内部权限（共 $($permissionLines.Count) 条）"
 
     Write-Host '[verify] apksigner verify ...'
     $apksigner = Join-Path $buildToolsDir 'apksigner.bat'
@@ -445,8 +452,8 @@ $assetLabelShort = if ($webIntegrated) { 'app/ (integrated)' } else { 'android/a
 $buildInfo = @(
     'app=拾略'
     'package=com.shilue.app'
-    'versionName=2.0.1'
-    'versionCode=18'
+    'versionName=2.0.2'
+    'versionCode=20'
     'channel=official'
     'minSdk=26'
     'targetSdk=34'

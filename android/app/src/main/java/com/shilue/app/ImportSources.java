@@ -3,7 +3,6 @@ package com.shilue.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
-import android.content.Intent;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.database.Cursor;
@@ -38,9 +37,7 @@ final class ImportSources {
     private final Map<Integer, Uri> selection = new LinkedHashMap<>();
 
     private ActivityResultLauncher<IntentSenderRequest> deleteMedia;
-    private ActivityResultLauncher<Intent> reselect;
     private Consumer<Boolean> onDelete;
-    private Consumer<List<Uri>> onReselect;
 
     void register(ComponentActivity activity) {
         deleteMedia = activity.registerForActivityResult(
@@ -49,30 +46,22 @@ final class ImportSources {
                     onDelete = null;
                     if (callback != null) callback.accept(reply.getResultCode() == Activity.RESULT_OK);
                 });
-        reselect = activity.registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(), reply -> {
-                    Consumer<List<Uri>> callback = onReselect;
-                    onReselect = null;
-                    if (callback != null) callback.accept(new ActivityResultContracts.OpenMultipleDocuments()
-                            .parseResult(reply.getResultCode(), reply.getData()));
-                });
     }
 
     void clear() {
         generation++;
         selection.clear();
         batch = "";
-        onReselect = null;
         onDelete = null;
     }
 
-    // Record the original indexes even for read-only pickers. Eligibility is checked
-    // separately, after the user opts in, never by guessing a path or a media ID.
+    // Keep the original indexes. Never infer a media ID from a picker URI or filename.
     void remember(Uri[] uris) {
         clear();
         if (uris == null) return;
         for (int i = 0; i < uris.length; i++) {
-            if (uris[i] != null) selection.put(i, uris[i]);
+            Uri uri = uris[i];
+            if (uri != null && (isMediaItem(uri) || isLocalDocument(uri))) selection.put(i, uri);
         }
         if (!selection.isEmpty()) batch = String.valueOf(generation);
     }
@@ -115,54 +104,38 @@ final class ImportSources {
         Consumer<Integer> done = count -> {
             if (generation == token && !activity.isFinishing() && !activity.isDestroyed()) result.accept(token, count);
         };
-        prepare(activity, token, targets, null, done);
+        prepare(activity, token, targets, done);
     }
 
-    // On a second selection require a one-to-one digest match with this batch.
-    private void prepare(Activity activity, int token, Map<Uri, String> targets,
-                         List<String> remaining, Consumer<Integer> done) {
+    private void prepare(Activity activity, int token, Map<Uri, String> targets, Consumer<Integer> done) {
         worker.execute(() -> {
             ContentResolver resolver = activity.getContentResolver();
             Map<Uri, String> documents = new LinkedHashMap<>();
             List<Uri> media = new ArrayList<>();
-            List<String> readOnly = new ArrayList<>();
             for (Map.Entry<Uri, String> entry : targets.entrySet()) {
                 if (generation != token) return;
                 Uri uri = entry.getKey();
-                boolean document = isLocalDocument(uri);
-                boolean direct = isMediaItem(uri);
-                if (!document && !direct) {
-                    if (remaining == null) readOnly.add(entry.getValue());
-                    continue;
-                }
                 try {
                     String type = resolver.getType(uri);
                     if (type == null || !type.startsWith("image/")) continue;
-                    String hash;
                     try (InputStream input = resolver.openInputStream(uri)) {
-                        hash = input == null ? null : SourceDigest.read(input);
+                        if (input == null || !SourceDigest.matches(input, entry.getValue())) continue;
                     }
-                    if (hash == null || (remaining == null ? !hash.equals(entry.getValue()) : !remaining.remove(hash))) continue;
-                    if (document && supportsDelete(resolver, uri)) {
-                        documents.put(uri, hash);
-                    } else if (direct) {
+                    if (isMediaItem(uri)) {
                         media.add(uri);
-                    } else if (remaining == null) {
-                        readOnly.add(hash);
+                    } else if (isLocalDocument(uri) && supportsDelete(resolver, uri)) {
+                        documents.put(uri, entry.getValue());
                     }
                 } catch (IOException | RuntimeException unavailable) {
-                    // Missing files, revoked grants and failed reads stay untouched.
+                    // A changed or inaccessible original must be kept.
                 }
             }
             activity.runOnUiThread(() -> {
                 if (generation != token || activity.isFinishing() || activity.isDestroyed()) return;
-                if (documents.isEmpty() && media.isEmpty() && !readOnly.isEmpty()) {
-                    offerLocalSelection(activity, token, readOnly, done);
-                } else if (documents.isEmpty()) {
-                    requestMediaDeletion(activity, media, 0, done);
-                } else {
-                    confirmDocuments(activity, token, documents, media, done);
-                }
+                // A mixed external selection must never initiate a second prompt.
+                if (!media.isEmpty()) requestMediaDeletion(activity, media, done);
+                else if (!documents.isEmpty()) confirmDocuments(activity, token, documents, done);
+                else done.accept(0);
             });
         });
     }
@@ -192,36 +165,8 @@ final class ImportSources {
         }
     }
 
-    private void offerLocalSelection(Activity activity, int token, List<String> hashes, Consumer<Integer> done) {
-        new AlertDialog.Builder(activity)
-                .setTitle("当前来源只允许读取")
-                .setMessage("可从系统文件中重新选择要删除的本机原图。仅匹配本次已保存的图片，删除前还会请你确认。")
-                .setNegativeButton("保留原图", (dialog, which) -> done.accept(-1))
-                .setOnCancelListener(dialog -> done.accept(-1))
-                .setPositiveButton("选择原图", (dialog, which) -> {
-                    if (generation != token) return;
-                    onReselect = items -> {
-                        if (generation != token) return;
-                        if (items.isEmpty()) { done.accept(-1); return; }
-                        if (items.size() > hashes.size()) { done.accept(0); return; }
-                        Map<Uri, String> selected = new LinkedHashMap<>();
-                        for (Uri uri : items) selected.put(uri, null);
-                        prepare(activity, token, selected, hashes, done);
-                    };
-                    try {
-                        reselect.launch(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-                                .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, hashes.size() > 1));
-                    } catch (RuntimeException unavailable) {
-                        onReselect = null;
-                        done.accept(0);
-                    }
-                }).show();
-    }
-
     private void confirmDocuments(Activity activity, int token, Map<Uri, String> documents,
-                                  List<Uri> media, Consumer<Integer> done) {
+                                  Consumer<Integer> done) {
         new AlertDialog.Builder(activity)
                 .setTitle("删除相册中的 " + documents.size() + " 张原图？")
                 .setMessage("已核对拾略中的副本。删除可能无法撤销，卸载拾略也会清除应用内副本。")
@@ -246,27 +191,25 @@ final class ImportSources {
                             }
                         }
                         int total = deleted;
-                        activity.runOnUiThread(() -> {
-                            if (generation == token) requestMediaDeletion(activity, media, total, done);
-                        });
+                        activity.runOnUiThread(() -> done.accept(total));
                     });
                 }).show();
     }
 
     // Android 11+ displays its own confirmation and performs the requested deletion.
-    private void requestMediaDeletion(Activity activity, List<Uri> media, int deleted, Consumer<Integer> done) {
+    private void requestMediaDeletion(Activity activity, List<Uri> media, Consumer<Integer> done) {
         if (media.isEmpty() || Build.VERSION.SDK_INT < 30) {
-            done.accept(deleted);
+            done.accept(0);
             return;
         }
         try {
             IntentSenderRequest request = new IntentSenderRequest.Builder(
                     MediaStore.createDeleteRequest(activity.getContentResolver(), media)).build();
-            onDelete = accepted -> done.accept(accepted ? deleted + media.size() : (deleted == 0 ? -1 : deleted));
+            onDelete = accepted -> done.accept(accepted ? media.size() : -1);
             deleteMedia.launch(request);
         } catch (RuntimeException denied) {
             onDelete = null;
-            done.accept(deleted);
+            done.accept(0);
         }
     }
 

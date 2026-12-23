@@ -1,6 +1,6 @@
 {
   "name": "shilue-guide-shelf",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "type": "module",
   "description": "拾略 — 本地优先的游戏攻略图收藏 APP",
