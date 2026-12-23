@@ -2,6 +2,14 @@
 
 [下载最新版](https://github.com/KoeterQwQ/SHILUE/releases/latest) · [返回首页](README.md)
 
+## [v2.0.1](https://github.com/KoeterQwQ/SHILUE/releases/tag/v2.0.1)
+
+- 修复导入攻略图时点「删除相册中的原图」没有反应的问题。点方框、文字或整行都可以切换，编辑图片名称时也能操作。
+- 增加对 Android 11 及以上系统媒体库图片的删除确认支持。遇到只读来源时，可按提示重新选择本机原图。应用会核对文件内容，未确认或与已保存副本不一致的文件会保留。
+- 默认保留原图，原有的默认勾选设置继续生效。
+
+[对比 v2.0 与 v2.0.1 的源码](https://github.com/KoeterQwQ/SHILUE/compare/v2.0...v2.0.1)
+
 ## [v2.0](https://github.com/KoeterQwQ/SHILUE/releases/tag/v2.0)
 
 ### 导入与原图

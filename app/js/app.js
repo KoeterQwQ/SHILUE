@@ -15,7 +15,7 @@ import {
   prefersReducedMotion,
 } from './util.js';
 
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.0.1';
 const PROJECT_URL = 'https://github.com/KoeterQwQ/SHILUE';
 const RELEASE_API = 'https://api.github.com/repos/KoeterQwQ/SHILUE/releases/latest';
 const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
@@ -2672,7 +2672,7 @@ async function confirmSourceRemoval(batch, metas, indexes, hint) {
 async function startImport(files, bookId) {
   const book = bookById(bookId);
   if (!book || state.importing) return;
-  let batch = window.ShilueNative?.importBatch?.() || '';
+  let batch = String(window.ShilueNative?.importBatch?.() || '');
   const candidates = files.map((file, index) => ({ file, index })).filter(item => isProbablyImage(item.file));
   if (!candidates.length) {
     releaseImportBatch(batch);
@@ -2779,7 +2779,8 @@ async function startImport(files, bookId) {
 function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
   if (!metas.length) return;
   const ids = new Set(metas.map((meta) => meta.id));
-  const canRemove = Boolean(batch && window.crypto?.subtle && window.ShilueNative?.finishImport);
+  const canRemove = Boolean(batch && window.ShilueNative?.finishImport);
+  let remove = canRemove && state.deleteSources;
   let cleanupMessage = '';
   const layer = openLayer({
     kind: 'sheet',
@@ -2788,7 +2789,7 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
     html: `<section class="sheet sheet--tall">
       <div class="sheet__head" data-sheet-grab>
         <div class="sheet__handle" aria-hidden="true"></div>
-        <h2>已保存</h2>
+        <h2 tabindex="-1" autofocus>已保存</h2>
         <p class="sheet__sub">${metas.length} 张攻略图${skippedCount ? ` · 跳过 ${skippedCount} 个文件` : ''}</p>
       </div>
       <form class="import-form" id="import-names-form" novalidate>
@@ -2799,10 +2800,11 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
             <span class="import-row__field"><input class="input input--compact" type="text" maxlength="60" value="${esc(meta.name)}" data-import-name="${esc(meta.id)}" autocomplete="off" enterkeyhint="done" aria-label="第 ${index + 1} 张图片的名称"></span>
           </label>`).join('')}
         </div>
-        <label class="import-cleanup">
-          <input type="checkbox" id="delete-sources" ${canRemove ? (state.deleteSources ? 'checked' : '') : 'disabled'}>
-          <span>删除相册中的原图<small>${canRemove ? '仅处理已保存的图片，点「完成」后确认' : '当前来源只支持导入，原图会保留'}</small></span>
-        </label>
+        <button type="button" class="import-cleanup" id="delete-sources" role="checkbox"
+          aria-checked="${remove}" aria-labelledby="cleanup-title" aria-describedby="cleanup-note" ${canRemove ? '' : 'disabled'}>
+          <span class="import-cleanup__box" aria-hidden="true">${icon('check')}</span>
+          <span><span id="cleanup-title">删除相册中的原图</span><small id="cleanup-note">${canRemove ? '仅处理已保存的图片，点「完成」后确认' : '当前来源只支持导入，原图会保留'}</small></span>
+        </button>
         <div class="sheet__actions import-actions">
           <span class="form-hint" id="import-form-hint" role="alert"></span>
           <button type="button" class="btn btn--soft" data-layer-close>跳过</button>
@@ -2833,10 +2835,21 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
       const checkbox = form.querySelector('#delete-sources');
       const hint = form.querySelector('#import-form-hint');
       currentLayer.beforeClose = () => !submit.disabled;
+      // Keep the keyboard from moving the sheet between touch-down and click.
+      checkbox.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch' && document.activeElement?.matches('[data-import-name]')) {
+          event.preventDefault();
+        }
+      });
+      checkbox.addEventListener('click', () => {
+        if (!canRemove || layer.closing || submit.disabled) return;
+        remove = !remove;
+        checkbox.setAttribute('aria-checked', String(remove));
+        haptic();
+      });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (submit.disabled || layer.closing) return;
-        const remove = canRemove && checkbox.checked;
         for (const control of form.elements) control.disabled = true;
         const patches = [];
         dialog.querySelectorAll('[data-import-name]').forEach((input) => {
@@ -2859,6 +2872,7 @@ function openImportNaming(metas, skippedCount, batch, sourceIndexes) {
         if (remove) {
           try {
             const deleted = await confirmSourceRemoval(batch, metas, sourceIndexes, hint);
+            batch = '';
             cleanupMessage = deleted < 0 ? '已导入，原图已保留'
               : deleted === 0 ? '已导入，来源不支持删除或原图已变化'
               : `已导入 ${metas.length} 张，删除了 ${deleted} 张相册原图`;

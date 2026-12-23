@@ -141,6 +141,7 @@ public class MainActivity extends ComponentActivity {
         }
 
         registerFileChooserLaunchers();
+        importSources.register(this);
 
         // 先按上次页面选择的主题铺系统栏，避免冷启动时状态栏闪烁；随后页面启动时还会再调 setTheme。
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -502,7 +503,7 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         try {
-            importSources.remember(this, uris);
+            importSources.remember(uris);
             callback.onReceiveValue(uris != null && uris.length > 0 ? uris : null);
         } catch (RuntimeException e) {
             importSources.clear();

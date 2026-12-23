@@ -21,7 +21,7 @@ try {
   p.setDefaultTimeout(7000);
   const errors = [];
   p.on('pageerror', error => errors.push(error.message));
-  let release = 'v2.0.0';
+  let release = 'v2.0.1';
   const checks = [];
   await p.route(api, route => {
     checks.push(route.request().method());
@@ -72,6 +72,30 @@ try {
   await pick(files);
   assert.equal(await check.isEnabled(), true);
   assert.equal(await check.isChecked(), false);
+  // Touch the actual box, text and outer padding. One tap must flip exactly once,
+  // including while renaming a photo with a short keyboard-sized viewport.
+  const tapRegion = async (selector, expected, edge = false) => {
+    const bounds = await p.locator(selector).boundingBox();
+    await p.touchscreen.tap(bounds.x + (edge ? bounds.width - 8 : bounds.width / 2), bounds.y + bounds.height / 2);
+    assert.equal(await check.isChecked(), expected);
+    assert.equal(await check.locator('.icon').isVisible(), expected);
+    assert.ok(await form.isVisible());
+  };
+  await p.waitForTimeout(450);
+  await tapRegion('.import-cleanup__box', true);
+  await tapRegion('#cleanup-title', false);
+  await tapRegion('#delete-sources', true, true);
+  await tapRegion('#cleanup-note', false);
+  await p.locator('[data-import-name]').first().focus();
+  await p.setViewportSize({ width: 360, height: 460 });
+  await tapRegion('#cleanup-title', true);
+  await tapRegion('.import-cleanup__box', false);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await check.press('Space');
+  assert.ok(await check.isChecked());
+  await check.press('Space');
+  assert.equal(await check.isChecked(), false);
+  console.log('PASS 方框、标题、说明、行尾、编辑名称时触屏点选与键盘切换');
   await finish();
   assert.deepEqual(await p.evaluate(() => window.requests), []);
   await pick([{ ...files[0], buffer: Buffer.from('invalid') }, files[1], { ...files[2], name: files[1].name }]);

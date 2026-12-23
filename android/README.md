@@ -32,7 +32,7 @@ npm test
 ```
 
 - `npm run test:stable` 覆盖导入、原图比对、排序、撤销、搜索与布局。
-- `npm run test:features` 覆盖置顶与取消、分页、横滑、主题、图标、启动时序、示例清理、事务回滚、导入删除选项和手动检查更新。v2.0 测试使用模拟的 Android 回调，不删除设备文件。
+- `npm run test:features` 覆盖置顶与取消、分页、横滑、主题、图标、启动时序、示例清理、事务回滚、导入删除选项和手动检查更新。导入测试覆盖触屏点击方框、文字和整行，以及编辑名称时的操作。测试使用模拟的 Android 回调，不删除设备文件。
 - 截图默认写入 `preview/screenshots/`。可通过 `PREVIEW_URL` 和 `TEST_OUTPUT` 指定预览地址与测试输出根目录。
 
 用 JDK 17 单独验证原图摘要比对。测试只使用内存里的样本。
@@ -82,4 +82,4 @@ pwsh -NoProfile -File scripts/android/build.ps1 -Offline
 - `WebViewAssetLoader` 把 `https://appassets.androidplatform.net/assets/` 映射到 APK 内资源。外部网页交给系统浏览器，检查更新时仅放行对本项目 GitHub Releases 最新版接口的 GET 请求。
 - `window.ShilueNative` 提供主题、系统栏、触觉反馈和打开外部链接的接口。原生层通过 `__setNativeInsets` 更新安全区，通过 `__handleBack` 让网页先处理弹层和返回操作。
 - 选图优先使用 Android 系统文档选择器，无法启动时回退到只读照片选择器。导入时将原始字节复制为独立 Blob。浏览器预览没有安卓授权，只能保留原图。
-- [ImportSources](app/src/main/java/com/shilue/app/ImportSources.java) 仅在内存中管理本次选择的本地文档 URI。页面只能提交批次号、选中序号和已保存副本的摘要。原生确认后，用 [SourceDigest](app/src/main/java/com/shilue/app/SourceDigest.java) 逐项核对，再通过 `DocumentsContract.deleteDocument` 请求删除。取消、读取失败、摘要不符或授权不足时保留原图。
+- [ImportSources](app/src/main/java/com/shilue/app/ImportSources.java) 仅在内存中管理本次选择的本地文档 URI。页面只能提交批次号、选中序号和已保存副本的摘要。原生层用 [SourceDigest](app/src/main/java/com/shilue/app/SourceDigest.java) 逐项核对。可删除的本地文档在确认后再次比对，再调用 `DocumentsContract.deleteDocument`。Android 11 及以上的媒体库图片通过 `MediaStore.createDeleteRequest` 请系统确认。只读选择器返回的地址不会被推算成其他路径，可按提示重新选取本地文件并逐一匹配副本。
